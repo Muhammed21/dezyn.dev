@@ -8,7 +8,9 @@ import { observeProject } from "../observation.ts";
 
 const FIGMA_KEY = "aB3dE5fG7hI9jK1lM3nO5p";
 
-const FIGMA_URL = `https://www.figma.com/design/${FIGMA_KEY}/Design-system`;
+const FIGMA_LINK = `https://www.figma.com/design/${FIGMA_KEY}/Design-system`;
+
+const FIGMA_URL = `https://www.figma.com/design/${FIGMA_KEY}`;
 
 const DECLARED_AT = new Date("2026-11-25T09:00:00Z");
 
@@ -33,7 +35,7 @@ describe("l'évaluation observe en base ce qu'un passage de recette a laissé da
         await callTool(app, {
           accessToken,
           name: "set_project_figma_file",
-          args: { projectId, url: FIGMA_URL },
+          args: { projectId, url: FIGMA_LINK },
         });
         await callTool(app, {
           accessToken,

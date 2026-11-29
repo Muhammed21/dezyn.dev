@@ -25,7 +25,9 @@ export const figmaFileOf = (link: string): FigmaFile | undefined => {
     return undefined;
   }
   const [, kind = "", key = ""] = parsed.pathname.split("/");
-  return FILE_KINDS.has(kind) && FIGMA_KEY.test(key) ? { url, key } : undefined;
+  return FILE_KINDS.has(kind) && FIGMA_KEY.test(key)
+    ? { url: `https://www.figma.com/${kind}/${key}`, key }
+    : undefined;
 };
 
 export const FigmaFileInput = z.object({

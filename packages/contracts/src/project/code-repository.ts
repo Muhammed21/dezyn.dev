@@ -1,19 +1,18 @@
 import { z } from "zod";
 
-const MAX_PATH_LENGTH = 1024;
+const MAX_PATH_LENGTH = 255;
 
 const MAX_BRANCH_LENGTH = 255;
+
+const PATH_SEGMENT = /^[A-Za-z0-9._-]+$/;
+
+const BRANCH = /^[A-Za-z0-9._/-]+$/;
 
 const GITHUB_HOSTS: ReadonlySet<string> = new Set(["github.com", "www.github.com"]);
 
 const GITHUB_OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 
 const GITHUB_REPOSITORY = /^[A-Za-z0-9._-]{1,100}$/;
-
-const isControlCode = (code: number): boolean => code < 0x20 || code === 0x7f;
-
-const hasControlCharacter = (text: string): boolean =>
-  Array.from({ length: text.length }, (_, index) => text.charCodeAt(index)).some(isControlCode);
 
 export type CodeRepository = {
   readonly url: string;
@@ -57,15 +56,16 @@ export const gitHubRepositoryOf = (link: string): GitHubRepository | undefined =
   return { url: `https://github.com/${fullName}`, fullName };
 };
 
+const isPathSegment = (segment: string): boolean =>
+  PATH_SEGMENT.test(segment) && segment !== "." && segment !== ".." && !segment.startsWith("-");
+
 export const isTokenFilePath = (path: string): boolean => {
   const trimmed = path.trim();
-  if (trimmed.length > MAX_PATH_LENGTH || trimmed.includes("\\") || hasControlCharacter(trimmed)) {
-    return false;
-  }
   const segments = trimmed.split("/");
   const fileName = segments.at(-1) ?? "";
   return (
-    segments.every((segment) => segment !== "" && segment !== "." && segment !== "..") &&
+    trimmed.length <= MAX_PATH_LENGTH &&
+    segments.every(isPathSegment) &&
     fileName.endsWith(".json") &&
     fileName !== ".json"
   );
@@ -74,11 +74,14 @@ export const isTokenFilePath = (path: string): boolean => {
 export const isBaseBranch = (branch: string): boolean => {
   const trimmed = branch.trim();
   return (
-    trimmed.length > 0 &&
     trimmed.length <= MAX_BRANCH_LENGTH &&
+    BRANCH.test(trimmed) &&
     !trimmed.startsWith("-") &&
-    !/\s/.test(trimmed) &&
-    !hasControlCharacter(trimmed)
+    !trimmed.startsWith("/") &&
+    !trimmed.endsWith("/") &&
+    !trimmed.endsWith(".lock") &&
+    !trimmed.includes("..") &&
+    !trimmed.includes("//")
   );
 };
 
@@ -111,8 +114,17 @@ export const CodeRepositoryInput = z.object({
       path: z
         .string()
         .trim()
-        .refine(isTokenFilePath, "Chemin relatif vers un fichier .json attendu, sans segment .."),
-      branch: z.string().trim().refine(isBaseBranch, "Nom de branche attendu"),
+        .refine(
+          isTokenFilePath,
+          "Chemin relatif vers un fichier .json attendu : lettres, chiffres, . _ - entre les /, sans segment .. ni tiret initial",
+        ),
+      branch: z
+        .string()
+        .trim()
+        .refine(
+          isBaseBranch,
+          "Nom de branche attendu : lettres, chiffres, . _ - et /, sans tiret initial",
+        ),
     })
     .nullable(),
 });
