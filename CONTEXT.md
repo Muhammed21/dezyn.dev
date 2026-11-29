@@ -11,7 +11,7 @@ La plateforme elle-même, source de vérité du design de ses projets. « La pla
 _À éviter_ : Muhammed (désigne la personne), outil Figma → code, pont
 
 **Recette** :
-Une consigne servie par dezyn en prompt MCP, avec un nom, une description, ses paramètres et ses règles, que l'IA du client choisit de suivre. Un agent est une IA du client qui suit une recette ; dezyn ne connaît que les recettes. Chaque passage d'une recette écrit dans un seul lot de propositions, désigné par son identifiant.
+Une consigne servie par dezyn en prompt MCP, avec un nom, une description, ses paramètres et ses règles, que l'IA du client choisit de suivre. Un agent est une IA du client qui suit une recette ; dezyn ne connaît que les recettes. Chaque passage d'une recette qui écrit dans dezyn le fait dans un seul lot de propositions, désigné par son identifiant.
 _À éviter_ : agent (pour la recette), workflow, skill, automatisation
 
 ### Organisation
@@ -47,6 +47,14 @@ _À éviter_ : espace suspendu, bloqué, archivé, verrouillé
 **Projet** :
 Un design system complet (tokens, composants, décisions) qui appartient à un espace ; c'est l'unité que comptent les plans.
 _À éviter_ : DA, direction artistique, design system (pour désigner le conteneur)
+
+**Dépôt de code** :
+La cible de la PR de tokens d'un projet : un dépôt, le chemin du fichier de tokens dans ce dépôt et la branche de base. Un projet en a au plus un, que le propriétaire ou un éditeur renseigne, modifie ou retire. dezyn ne l'appelle jamais.
+_À éviter_ : repo (seul), dépôt GitHub, intégration GitHub
+
+**PR de tokens** :
+La PR qu'ouvre l'IA du client dans le dépôt de code d'un projet en suivant la recette `pr_tokens` : un seul fichier, l'export des tokens validés du projet. Sans changement, aucune PR ; une PR de tokens déjà ouverte se met à jour. dezyn ne garde aucune trace des PR.
+_À éviter_ : synchro du code, export CSS, publication
 
 ### Design
 
