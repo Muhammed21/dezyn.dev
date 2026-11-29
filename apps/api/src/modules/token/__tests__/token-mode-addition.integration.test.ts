@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 
+import { eq, max } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
+import type { PostgresDatabase, PostgresTransaction } from "#db";
 import {
   type App,
   BASE_URL,
@@ -10,6 +13,7 @@ import {
   obtainAccessToken,
   withIdentityApp,
 } from "#testing/authorization-flow.ts";
+import { whileHolding } from "#testing/lock-wait.ts";
 import { seedModes, seedProject, seedProjectAsEditor } from "#testing/project-fixtures.ts";
 import { makeAllSignalsRecorder } from "#testing/project-signals.ts";
 import { bytesOfProjectRows, seedStoredBytes, storedBytesOf } from "#testing/project-storage.ts";
@@ -135,6 +139,65 @@ const proposeToken = (
       },
     },
   });
+
+const declareFigmaValue = (
+  app: App,
+  { accessToken, projectId }: { readonly accessToken: string; readonly projectId: string },
+) =>
+  callMcp(app, {
+    token: accessToken,
+    method: "tools/call",
+    params: {
+      name: "declare_figma_states",
+      arguments: {
+        projectId,
+        states: [
+          {
+            name: "couleur.fond",
+            state: "diverged",
+            figmaValue: { modes: { clair: NIGHT_BLUE, sombre: PRIMARY_BLUE } },
+          },
+        ],
+      },
+    },
+  });
+
+const seedModeUnderExclusiveLock = async (
+  tx: PostgresTransaction,
+  { projectId, name }: { readonly projectId: string; readonly name: string },
+) => {
+  await tx.select().from(schema.project).where(eq(schema.project.id, projectId)).for("update");
+  const [last] = await tx
+    .select({ modifierId: schema.mode.modifierId, position: max(schema.mode.position) })
+    .from(schema.mode)
+    .innerJoin(schema.modifier, eq(schema.modifier.id, schema.mode.modifierId))
+    .where(eq(schema.modifier.projectId, projectId))
+    .groupBy(schema.mode.modifierId);
+  if (last === undefined) {
+    throw new Error("Projet sans modes : aucun modificateur où ajouter le mode");
+  }
+  await tx.insert(schema.mode).values({
+    id: randomUUID(),
+    modifierId: last.modifierId,
+    name,
+    position: (last.position ?? -1) + 1,
+  });
+};
+
+const ProposedModes = z.object({ modes: z.record(z.string(), z.unknown()).optional() });
+
+const pendingProposalsMissingAMode = async (db: PostgresDatabase) => {
+  const modes = await modeNamesOf(db);
+  const pending = await db.orm
+    .select({ name: schema.proposal.tokenName, payload: schema.proposal.payload })
+    .from(schema.proposal)
+    .where(eq(schema.proposal.status, "proposed"));
+  return pending.flatMap(({ name, payload }) => {
+    const proposed = Object.keys(ProposedModes.parse(payload).modes ?? {});
+    const missing = modes.filter((mode) => !proposed.includes(mode));
+    return missing.length === 0 ? [] : [{ name, missing }];
+  });
+};
 
 describe("un membre ajoute un mode à un projet à modes en copiant un mode existant (ADR 0062)", () => {
   it("chaque token validé reçoit la valeur, l'alias ou la référence de champ du mode copié, en dernier mode", () => {
@@ -307,6 +370,23 @@ describe("l'ajout d'un mode refuse ce qui laisserait un mode incomplet (ADR 0062
       const proposed = await db.orm.select().from(schema.proposal);
 
       expect([added.status === 201, proposed.length > 0].filter(Boolean)).toHaveLength(1);
+    }));
+
+  it("une valeur Figma proposée pendant l'ajout attend le mode ajouté et ne laisse aucune proposition incomplète", () =>
+    withIdentityApp(async (app, db) => {
+      const project = await seedModalProject(app, db);
+
+      const declared = await whileHolding(db, {
+        hold: (tx) =>
+          seedModeUnderExclusiveLock(tx, { projectId: project.projectId, name: "nuit" }),
+        meanwhile: () => declareFigmaValue(app, project),
+      });
+
+      expect((await declared.json()).result).toMatchObject({
+        isError: true,
+        content: [{ type: "text", text: expect.stringContaining("figmaValue.modes.nuit") }],
+      });
+      expect(await pendingProposalsMissingAMode(db)).toEqual([]);
     }));
 
   it("un non-membre reçoit 404, sans rien écrire", () =>

@@ -1,3 +1,4 @@
+import type { ProjectLock } from "#modules/project/contracts/project-lock.ts";
 import type { ProjectSignals } from "#modules/project/contracts/project-signals.ts";
 import type { DesignationRefusal } from "#modules/proposal/contracts/batch-designation.ts";
 import { batchExpirySignal } from "#modules/proposal/contracts/batch-expiry.ts";
@@ -68,6 +69,8 @@ export interface RejectedValueReader {
 export interface FigmaUnitOfWork {
   run<T>(
     work: (unit: {
+      readonly project: Pick<ProjectLock, "write">;
+      readonly checkTokens: CheckTokens;
       readonly figmaStates: FigmaStateWriter;
       readonly proposals: FigmaProposals;
       readonly storageAlert: StorageAlertDecision;
@@ -156,6 +159,51 @@ const divergencesOf = (
     return [{ index, tokenId: declared.tokenId, validated: current, parsed }];
   });
 
+const uncheckedFailures = (
+  checks: Awaited<ReturnType<CheckTokens>>,
+  checked: readonly { readonly index: number }[],
+) =>
+  checks.flatMap(({ index, failure }) => {
+    const divergence = checked[index];
+    return divergence === undefined
+      ? []
+      : [
+          {
+            index: divergence.index,
+            failure: { kind: "unchecked", check: failure } satisfies FigmaValueFailure,
+          },
+        ];
+  });
+
+type FigmaUnit = Parameters<Parameters<FigmaUnitOfWork["run"]>[0]>[0];
+
+const proposeUnderLock = async (
+  { project, checkTokens, proposals }: FigmaUnit,
+  {
+    proposable,
+    ...proposed
+  }: Omit<Parameters<FigmaProposals["propose"]>[0], "tokens"> & {
+    readonly proposable: readonly {
+      readonly index: number;
+      readonly definition: TokenDefinition;
+    }[];
+  },
+): Promise<
+  | Awaited<ReturnType<FigmaProposals["propose"]>>
+  | Result<never, Extract<InvalidDeclaration, { readonly code: "invalid_figma_values" }>>
+> => {
+  await project.write(proposed.projectId);
+  const tokens = proposable.map(({ definition }) => definition);
+  const failures = uncheckedFailures(
+    await checkTokens({ projectId: proposed.projectId, tokens }),
+    proposable,
+  );
+  if (failures.length > 0) {
+    return err({ code: "invalid_figma_values", failures });
+  }
+  return proposals.propose({ ...proposed, tokens });
+};
+
 export const declareFigmaStates =
   ({
     access,
@@ -226,17 +274,7 @@ export const declareFigmaStates =
             ]
           : [],
       ),
-      ...tokenChecks.flatMap(({ index, failure }) => {
-        const divergence = parsedDivergences[index];
-        return divergence === undefined
-          ? []
-          : [
-              {
-                index: divergence.index,
-                failure: { kind: "unchecked", check: failure } satisfies FigmaValueFailure,
-              },
-            ];
-      }),
+      ...uncheckedFailures(tokenChecks, parsedDivergences),
       ...parsedDivergences.flatMap(({ index, validated: current, definition }) =>
         current !== undefined && sameDefinition(current, definition)
           ? [{ index, failure: { kind: "same_as_validated" } satisfies FigmaValueFailure }]
@@ -255,15 +293,16 @@ export const declareFigmaStates =
       );
     });
     const declaredAt = now();
-    const outcome = await unitOfWork.run(async ({ figmaStates, proposals, storageAlert }) => {
+    const outcome = await unitOfWork.run(async (unit) => {
+      const { figmaStates, storageAlert } = unit;
       const proposing =
         proposable.length === 0 && batchId === undefined
           ? ok({ batch: null, proposals: [] })
-          : await proposals.propose({
+          : await proposeUnderLock(unit, {
               projectId,
               userId,
               clientId,
-              tokens: proposable.map(({ definition }) => definition),
+              proposable,
               validated,
               createdAt: declaredAt,
               batchId,

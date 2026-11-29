@@ -36,6 +36,7 @@ import type {
 import type { Citation, CitationVia } from "../domain/citations.ts";
 import { contrastBackgrounds } from "../domain/contrast-pairs.ts";
 import type { ComparedDefinition } from "../domain/same-definition.ts";
+import type { CheckTokens } from "../domain/token-check.ts";
 
 const {
   identityUser,
@@ -616,11 +617,15 @@ export const postgresFigmaStateReader = (db: PostgresDatabase): FigmaStateReader
 
 export const postgresFigmaUnitOfWork = ({
   db,
+  projectLockOn,
+  checkTokensOn,
   proposalWriterOn,
   storageMeterOn,
   storageAlertOn,
 }: {
   readonly db: PostgresDatabase;
+  readonly projectLockOn: (tx: PostgresTransaction) => ProjectLock;
+  readonly checkTokensOn: (tx: PostgresTransaction) => CheckTokens;
   readonly proposalWriterOn: (tx: PostgresTransaction) => FigmaProposals;
   readonly storageMeterOn: (tx: PostgresTransaction) => StorageMeter;
   readonly storageAlertOn: (tx: PostgresTransaction) => StorageAlertDecision;
@@ -628,6 +633,8 @@ export const postgresFigmaUnitOfWork = ({
   run: (work) =>
     db.orm.transaction((tx) =>
       work({
+        project: projectLockOn(tx),
+        checkTokens: checkTokensOn(tx),
         figmaStates: postgresFigmaStateWriter(tx, storageMeterOn(tx)),
         proposals: proposalWriterOn(tx),
         storageAlert: storageAlertOn(tx),
