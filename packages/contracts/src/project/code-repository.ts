@@ -76,6 +76,7 @@ export const isBaseBranch = (branch: string): boolean => {
   return (
     trimmed.length > 0 &&
     trimmed.length <= MAX_BRANCH_LENGTH &&
+    !trimmed.startsWith("-") &&
     !/\s/.test(trimmed) &&
     !hasControlCharacter(trimmed)
   );

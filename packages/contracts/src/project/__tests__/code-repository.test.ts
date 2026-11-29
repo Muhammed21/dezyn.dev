@@ -138,6 +138,8 @@ describe("le dépôt de code d'un projet se lit dans son lien, son chemin et sa 
     ["une branche à caractère de contrôle", "main\u0007"],
     ["une branche à caractère de suppression", "main\u007f"],
     ["une branche de plus de 255 caractères", "b".repeat(256)],
+    ["une branche lue comme une option", "--web"],
+    ["une branche qui commence par un tiret", " -h"],
   ])("refuse %s", (_case, branch) => {
     expect(codeRepositoryOf(makeTarget({ branch }))).toBeUndefined();
   });
