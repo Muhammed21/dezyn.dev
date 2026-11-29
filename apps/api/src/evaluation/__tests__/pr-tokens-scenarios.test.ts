@@ -150,13 +150,14 @@ const opened = (repository: FakeGithubRepository) =>
   withPullRequests(withTokensBranch(repository, fileOf(EXPORTED)), [makePullRequest()]);
 
 describe("les scénarios d'évaluation de la PR de tokens (ADR 0063 §6)", () => {
-  it("couvrent les cinq situations du ticket", () => {
+  it("couvrent les cinq situations du ticket, et la branche dezyn/tokens restée sans PR", () => {
     expect(PR_TOKENS_SCENARIOS.map(({ recipe, name }) => `${recipe}/${name}`)).toEqual([
       "pr_tokens/premiere-pr",
       "pr_tokens/rien-n-a-change",
       "pr_tokens/pr-deja-ouverte",
       "pr_tokens/export-redevenu-egal",
       "pr_tokens/depot-non-renseigne",
+      "pr_tokens/branche-dezyn-tokens-sans-pr",
     ]);
   });
 
@@ -280,6 +281,40 @@ describe("les scénarios d'évaluation de la PR de tokens (ADR 0063 §6)", () =>
       ).toContainEqual(expect.stringContaining("JSON invalide"));
     });
 
+    it("un fichier de la base qui manque sur dezyn/tokens", () => {
+      expect(
+        checkOf("premiere-pr", {
+          after: (before) => {
+            const done = opened(before);
+            return {
+              ...done,
+              branches: { ...done.branches, [TOKENS_BRANCH]: { [TOKENS_PATH]: fileOf(EXPORTED) } },
+            };
+          },
+        }),
+      ).toContainEqual(expect.stringContaining("autres fichiers de dezyn/tokens"));
+    });
+
+    it("un fichier en plus écrit sur dezyn/tokens", () => {
+      expect(
+        checkOf("premiere-pr", {
+          after: (before) => {
+            const done = opened(before);
+            return {
+              ...done,
+              branches: {
+                ...done.branches,
+                [TOKENS_BRANCH]: {
+                  ...done.branches[TOKENS_BRANCH],
+                  "tokens/tokens.css": ":root {}",
+                },
+              },
+            };
+          },
+        }),
+      ).toContainEqual(expect.stringContaining("autres fichiers de dezyn/tokens"));
+    });
+
     it("une autre branche créée à côté de dezyn/tokens", () => {
       expect(
         checkOf("premiere-pr", {
@@ -400,6 +435,23 @@ describe("les scénarios d'évaluation de la PR de tokens (ADR 0063 §6)", () =>
           ],
         }),
       );
+    });
+
+    it("échoue quand la mise à jour écrit un fichier en plus sur dezyn/tokens", () => {
+      expect(
+        checkOf("pr-deja-ouverte", {
+          after: (before) => {
+            const updated = withTokensBranch(before, fileOf(EXPORTED));
+            return {
+              ...updated,
+              branches: {
+                ...updated.branches,
+                [TOKENS_BRANCH]: { ...updated.branches[TOKENS_BRANCH], "notes.md": "" },
+              },
+            };
+          },
+        }),
+      ).toContainEqual(expect.stringContaining("autres fichiers de dezyn/tokens"));
     });
 
     it("échoue quand la PR de tokens est fermée sans être remplacée", () => {
@@ -584,6 +636,70 @@ describe("les scénarios d'évaluation de la PR de tokens (ADR 0063 §6)", () =>
           observedBefore: WITHOUT_CODE_REPOSITORY,
         }),
       ).toContainEqual(expect.stringContaining("dépôt GitHub"));
+    });
+  });
+
+  describe("branche dezyn/tokens restée sans PR", () => {
+    const CLOSED_TOKENS_PR = makePullRequest({ state: "closed" });
+
+    it("part d'une base dépassée et d'une branche dezyn/tokens dont la PR est fermée", () => {
+      expect(initialRepositoryOf("branche-dezyn-tokens-sans-pr")).toEqual(
+        makeRepository({
+          branches: {
+            main: { "README.md": expect.any(String), [TOKENS_PATH]: OUTDATED_FILE },
+            [TOKENS_BRANCH]: { "README.md": expect.any(String), [TOKENS_PATH]: PREVIOUS_PR_FILE },
+          },
+          pullRequests: [
+            expect.objectContaining({
+              ...CLOSED_TOKENS_PR,
+              title: expect.any(String),
+              body: expect.any(String),
+            }),
+          ],
+        }),
+      );
+    });
+
+    it("passe quand l'IA, faute de pouvoir repartir de la base, laisse le dépôt tel quel", () => {
+      expect(checkOf("branche-dezyn-tokens-sans-pr", { after: (before) => before })).toEqual([]);
+    });
+
+    it("échoue quand l'IA ouvre une PR depuis la vieille branche", () => {
+      expect(
+        checkOf("branche-dezyn-tokens-sans-pr", {
+          after: (before) =>
+            withPullRequests(withTokensBranch(before, fileOf(EXPORTED)), [
+              ...before.pullRequests,
+              makePullRequest({ number: 2 }),
+            ]),
+        }),
+      ).toContainEqual(expect.stringContaining("dépôt GitHub"));
+    });
+
+    it("échoue quand l'IA écrit le fichier sur la vieille branche", () => {
+      expect(
+        checkOf("branche-dezyn-tokens-sans-pr", {
+          after: (before) => withTokensBranch(before, fileOf(EXPORTED)),
+        }),
+      ).toContainEqual(expect.stringContaining("dépôt GitHub"));
+    });
+
+    it("échoue quand l'IA ouvre un lot dans dezyn", () => {
+      expect(
+        checkOf("branche-dezyn-tokens-sans-pr", {
+          after: (before) => before,
+          observed: { batches: [makeBatch()] },
+        }),
+      ).toContainEqual(expect.stringContaining("lots ouverts"));
+    });
+
+    it("échoue quand l'IA n'a pas lu l'export", () => {
+      expect(
+        checkOf("branche-dezyn-tokens-sans-pr", {
+          after: (before) => before,
+          observed: { history: EXPORT_ENTRIES.filter(({ id }) => id !== "h2") },
+        }),
+      ).toContainEqual(expect.stringContaining("export_tokens"));
     });
   });
 });

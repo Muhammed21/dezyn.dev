@@ -134,6 +134,12 @@ describe("la recette pr_tokens (ADR 0063 §2 à §5)", () => {
     );
   });
 
+  it("fait s'arrêter sans rien écrire quand une branche dezyn/tokens sans PR ne peut ni repartir de la base ni être supprimée", () => {
+    expect(instructionsOf()).toContain(
+      "Si tu ne peux ni ramener la branche dezyn/tokens sur la branche de base ni la supprimer (par exemple avec le seul MCP GitHub), n'écris rien et n'ouvre aucune PR : dis-le dans ton compte rendu, en demandant de supprimer la branche dezyn/tokens.",
+    );
+  });
+
   it("fait finir par un compte rendu de ce qui a été fait", () => {
     expect(instructionsOf()).toContain(
       "Termine par ton compte rendu : la PR ouverte, mise à jour ou fermée, avec son lien, ou l'absence de PR et pourquoi ; la cible ; et toute erreur de dezyn ou du dépôt.",

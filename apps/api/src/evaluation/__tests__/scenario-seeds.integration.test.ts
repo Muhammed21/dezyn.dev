@@ -63,6 +63,7 @@ describe("chaque scénario d'évaluation prépare son projet par l'API et le MCP
     ["pr-deja-ouverte", false],
     ["export-redevenu-egal", true],
     ["depot-non-renseigne", false],
+    ["branche-dezyn-tokens-sans-pr", false],
   ])(
     "le faux GitHub de pr_tokens/%s, construit sur l'export réel, a une branche de base égale à l'export : %s",
     (name, equal) =>

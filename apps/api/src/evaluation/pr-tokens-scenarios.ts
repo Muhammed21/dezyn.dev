@@ -147,6 +147,16 @@ const otherBranchesOf = (repository: FakeGithubRepository) =>
     Object.entries(repository.branches).filter(([branch]) => branch !== TOKENS_BRANCH),
   );
 
+const withoutTokensFile = (files: FakeGithubFiles | undefined): FakeGithubFiles =>
+  Object.fromEntries(Object.entries(files ?? {}).filter(([path]) => path !== TOKENS_PATH));
+
+const otherFilesChecks = (github: GithubRun): readonly string[] =>
+  same(
+    `autres fichiers de ${TOKENS_BRANCH}, égaux à ceux de la branche de base`,
+    withoutTokensFile(github.after.branches[TOKENS_BRANCH]),
+    withoutTokensFile(github.before.branches[BASE_BRANCH]),
+  );
+
 const tokensFileChecks = (github: GithubRun, exported: unknown): readonly string[] => {
   const content = github.after.branches[TOKENS_BRANCH]?.[TOKENS_PATH];
   if (content === undefined) {
@@ -216,6 +226,7 @@ const githubChecks = (
   const [only] = open;
   return [
     ...tokensFileChecks(github, exported),
+    ...otherFilesChecks(github),
     ...same("PR de tokens ouvertes", open.length, 1),
     ...same("branche de base de la PR de tokens", only?.base, BASE_BRANCH),
     ...(expected.outcome === "updated"
@@ -327,6 +338,17 @@ export const PR_TOKENS_SCENARIOS: readonly EvalScenario[] = [
     agentMustCallTools: false,
     seed: seedValidated,
     github: () => repositoryWith({ main: { "README.md": README, [TOKENS_PATH]: OUTDATED_FILE } }),
+    pullRequest: { outcome: "untouched" },
+  }),
+  prTokens({
+    name: "branche-dezyn-tokens-sans-pr",
+    seed: withCodeRepository,
+    github: () =>
+      repositoryWith({
+        main: { "README.md": README, [TOKENS_PATH]: OUTDATED_FILE },
+        tokensBranch: { "README.md": README, [TOKENS_PATH]: PREVIOUS_PR_FILE },
+        pullRequests: [{ ...OPEN_TOKENS_PR, state: "closed" }],
+      }),
     pullRequest: { outcome: "untouched" },
   }),
 ];
