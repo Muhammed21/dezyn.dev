@@ -75,6 +75,7 @@ const NON_ADDITIVE_MIGRATIONS = [
   "0030_space_orphaned_at.sql",
   "0033_proposal_batch_recipe.sql",
   "0034_refresh_chain_session.sql",
+  "0037_project_target_whitelist.sql",
   ...Object.keys(ELEVATED_PRIVILEGE_MIGRATIONS),
 ];
 
@@ -157,6 +158,13 @@ describe("rejectedStatements sur les migrations du dépôt", () => {
   it("refuse la clé étrangère retirée de 0034_refresh_chain_session.sql, et rien d'autre", () => {
     expect(rejectedStatements(readMigration("0034_refresh_chain_session.sql"))).toEqual([
       `ALTER TABLE "identity_oauth_refresh_token" DROP CONSTRAINT "identity_oauth_refresh_token_session_id_identity_session_id_fk"`,
+    ]);
+  });
+
+  it("refuse les deux remplissages de 0037_project_target_whitelist.sql, et rien d'autre", () => {
+    expect(rejectedStatements(readMigration("0037_project_target_whitelist.sql"))).toEqual([
+      expect.stringMatching(/^UPDATE "project" SET "figma_file_url" = CASE /),
+      expect.stringMatching(/^UPDATE "project" SET "code_repository_url" = NULL, /),
     ]);
   });
 

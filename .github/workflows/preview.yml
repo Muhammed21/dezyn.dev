@@ -59,7 +59,7 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.origin.outputs.publish == 'true'
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
       - name: Migrations of the pull request
@@ -71,21 +71,21 @@ jobs:
       - if: steps.origin.outputs.publish == 'true'
         uses: ./.github/actions/install
       - if: steps.origin.outputs.publish == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: preview-bundle
           path: ${{ runner.temp }}/bundle
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       - if: steps.origin.outputs.publish == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: realtime-preview-bundle
           path: ${{ runner.temp }}/realtime-bundle
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       - if: steps.origin.outputs.publish == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: web-preview
           path: ${{ runner.temp }}/web-preview

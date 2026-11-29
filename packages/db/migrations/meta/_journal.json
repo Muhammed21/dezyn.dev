@@ -260,6 +260,13 @@
       "when": 1795956541134,
       "tag": "0036_project_code_repository",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795969714077,
+      "tag": "0037_project_target_whitelist",
+      "breakpoints": true
     }
   ]
 }

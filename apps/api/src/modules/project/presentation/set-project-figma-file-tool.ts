@@ -97,7 +97,7 @@ export const registerSetProjectFigmaFile =
       "set_project_figma_file",
       {
         description:
-          "Renseigne, modifie ou retire le fichier Figma d'un projet : url est le lien d'un fichier Figma (https://www.figma.com/design/<clé>/…), ou null pour le retirer. Un projet a au plus un fichier Figma ; le lien remplace le précédent. Rend le lien et la clé enregistrés. list_projects les rend avec chaque projet.",
+          "Renseigne, modifie ou retire le fichier Figma d'un projet : url est le lien d'un fichier Figma (https://www.figma.com/design/<clé>/…), ou null pour le retirer. Un projet a au plus un fichier Figma ; le lien remplace le précédent. Rend le lien enregistré, ramené au fichier (https://www.figma.com/<design|file>/<clé>), et sa clé. list_projects les rend avec chaque projet.",
         inputSchema: {
           projectId: Uuid,
           url: z

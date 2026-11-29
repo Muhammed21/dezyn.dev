@@ -5,12 +5,18 @@ import {
   approvalFingerprint,
   approvalRecord,
   approvalRecordBody,
+  recordApprover,
 } from "../approval-record.ts";
+import { type LabelEvent, maintainerApproval } from "../maintainer-approval.ts";
 import type { MigrationFinding } from "../migration-findings.ts";
 
 const DROP_PATH = "packages/db/migrations/0017_token_description.sql";
 const DROP_SQL = `ALTER TABLE "token" DROP COLUMN "description";`;
 const FINGERPRINT = "a".repeat(64);
+const RECORDED_AT = "2026-11-29T10:00:00Z";
+const REMOVED_AT = "2026-11-29T10:05:00Z";
+const AFTER_REMOVAL = "2026-11-29T10:06:00Z";
+const MAINTAINER = "mainteneur";
 
 const makeFinding = (overrides: Partial<MigrationFinding> = {}): MigrationFinding => ({
   path: DROP_PATH,
@@ -33,6 +39,8 @@ const makeComment = (overrides: Partial<IssueComment> = {}): IssueComment => ({
   author: "github-actions[bot]",
   authorType: "Bot",
   body: approvalRecordBody(FINGERPRINT),
+  createdAt: RECORDED_AT,
+  updatedAt: RECORDED_AT,
   ...overrides,
 });
 
@@ -125,9 +133,11 @@ describe("approvalRecordBody", () => {
 
 describe("approvalRecord", () => {
   it("retrouve l'empreinte enregistrée par le gate", () => {
-    expect(approvalRecord([makeComment({ id: 7 })])).toEqual({
+    expect(approvalRecord([makeComment({ id: 7, updatedAt: REMOVED_AT })])).toEqual({
       id: 7,
       fingerprint: FINGERPRINT,
+      createdAt: RECORDED_AT,
+      updatedAt: REMOVED_AT,
     });
   });
 
@@ -163,6 +173,67 @@ describe("approvalRecord", () => {
         makeComment({ id: 9, body: approvalRecordBody(latest) }),
         makeComment({ id: 3 }),
       ]),
-    ).toEqual({ id: 9, fingerprint: latest });
+    ).toEqual({ id: 9, fingerprint: latest, createdAt: RECORDED_AT, updatedAt: RECORDED_AT });
+  });
+});
+
+describe("recordApprover", () => {
+  const gatePose: LabelEvent = {
+    id: 1,
+    createdAt: RECORDED_AT,
+    event: "labeled",
+    label: "review:needs-approval",
+    actor: "github-actions[bot]",
+    actorType: "Bot",
+    viaApp: false,
+  };
+  const maintainerRemoval: LabelEvent = {
+    ...gatePose,
+    id: 2,
+    createdAt: REMOVED_AT,
+    event: "unlabeled",
+    actor: MAINTAINER,
+    actorType: "User",
+  };
+
+  const approverOf = (comments: readonly IssueComment[]): string | undefined =>
+    recordApprover({
+      approval: maintainerApproval({
+        events: [gatePose, maintainerRemoval],
+        roleOf: (login) => (login === MAINTAINER ? "admin" : "none"),
+      }),
+      record: approvalRecord(comments),
+    });
+
+  it("approuve l'empreinte enregistrée avant le retrait du label par le mainteneur", () => {
+    expect(approverOf([makeComment()])).toBe(MAINTAINER);
+  });
+
+  it("n'approuve pas une empreinte enregistrée après le retrait du label", () => {
+    expect(
+      approverOf([makeComment({ createdAt: AFTER_REMOVAL, updatedAt: AFTER_REMOVAL })]),
+    ).toBeUndefined();
+  });
+
+  it("n'approuve pas une empreinte modifiée après le retrait du label", () => {
+    expect(approverOf([makeComment({ updatedAt: AFTER_REMOVAL })])).toBeUndefined();
+  });
+
+  it("n'approuve pas une empreinte écrite dans la seconde même du retrait", () => {
+    expect(approverOf([makeComment({ updatedAt: REMOVED_AT })])).toBeUndefined();
+    expect(
+      approverOf([makeComment({ createdAt: REMOVED_AT, updatedAt: REMOVED_AT })]),
+    ).toBeUndefined();
+  });
+
+  it("n'approuve pas une empreinte à la date illisible", () => {
+    expect(approverOf([makeComment({ updatedAt: "" })])).toBeUndefined();
+  });
+
+  it("n'approuve rien sans empreinte enregistrée ni sans retrait du mainteneur", () => {
+    expect(approverOf([])).toBeUndefined();
+    expect(recordApprover({ approval: undefined, record: approvalRecord([makeComment()]) })).toBe(
+      undefined,
+    );
   });
 });

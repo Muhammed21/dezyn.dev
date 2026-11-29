@@ -223,14 +223,15 @@ describe("lecture d'un projet seul par l'app web, contre la vraie API", () => {
 });
 
 const FIGMA_KEY = "aB3dE5fG7hI9jK1lM3nO5p";
-const FIGMA_URL = `https://www.figma.com/design/${FIGMA_KEY}/Design-system`;
+const FIGMA_LINK = `https://www.figma.com/design/${FIGMA_KEY}/Design-system`;
+const FIGMA_URL = `https://www.figma.com/design/${FIGMA_KEY}`;
 
 describe("fichier Figma d'un projet par l'app web, contre la vraie API (ADR 0059 §4)", () => {
   it("un membre renseigne puis retire le fichier Figma, que la lecture du projet rend", () =>
     withIdentityApp(async (app, db) => {
       const { projectId, projects } = await seedProjectOfAda(app, db);
 
-      const set = await projects.setFigmaFile({ projectId, url: FIGMA_URL });
+      const set = await projects.setFigmaFile({ projectId, url: FIGMA_LINK });
       const read = await projects.readProject({ projectId });
       const removed = await projects.setFigmaFile({ projectId, url: null });
 
@@ -245,7 +246,7 @@ describe("fichier Figma d'un projet par l'app web, contre la vraie API (ADR 0059
       const { projectId } = await seedProjectOfAda(app, db);
       const grace = await signedIn(app, GRACE);
 
-      expect(await grace.projects.setFigmaFile({ projectId, url: FIGMA_URL })).toEqual(
+      expect(await grace.projects.setFigmaFile({ projectId, url: FIGMA_LINK })).toEqual(
         err("not_found"),
       );
     }));
