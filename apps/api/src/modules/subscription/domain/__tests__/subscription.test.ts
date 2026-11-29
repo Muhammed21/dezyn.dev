@@ -128,6 +128,7 @@ describe("appliquer l'état d'un abonnement reçu de Polar (ADR 0050 §4)", () =
       subscriptionChangeOf({
         payerIsOwner: true,
         refused: false,
+        accepted: false,
         storedBytes: STORED_BYTES,
         stored: undefined,
         incoming,
@@ -151,6 +152,7 @@ describe("appliquer l'état d'un abonnement reçu de Polar (ADR 0050 §4)", () =
       subscriptionChangeOf({
         payerIsOwner: true,
         refused: false,
+        accepted: false,
         storedBytes: STORED_BYTES,
         stored,
         incoming,
@@ -168,6 +170,7 @@ describe("appliquer l'état d'un abonnement reçu de Polar (ADR 0050 §4)", () =
       subscriptionChangeOf({
         payerIsOwner: true,
         refused: false,
+        accepted: false,
         storedBytes: STORED_BYTES,
         stored: makeRecorded(),
         incoming: makeSubscription(),
@@ -184,6 +187,7 @@ describe("appliquer l'état d'un abonnement reçu de Polar (ADR 0050 §4)", () =
       subscriptionChangeOf({
         payerIsOwner: true,
         refused: false,
+        accepted: false,
         storedBytes: STORED_BYTES,
         stored,
         incoming,
@@ -203,6 +207,7 @@ describe("appliquer l'état d'un abonnement reçu de Polar (ADR 0050 §4)", () =
       subscriptionChangeOf({
         payerIsOwner: true,
         refused: false,
+        accepted: false,
         storedBytes: STORED_BYTES,
         stored,
         incoming,
@@ -225,6 +230,7 @@ describe("appliquer l'état d'un abonnement reçu de Polar (ADR 0050 §4)", () =
       subscriptionChangeOf({
         payerIsOwner: true,
         refused: false,
+        accepted: false,
         storedBytes: STORED_BYTES,
         stored,
         incoming,
@@ -251,6 +257,7 @@ describe("appliquer l'état d'un abonnement reçu de Polar (ADR 0050 §4)", () =
       subscriptionChangeOf({
         payerIsOwner: true,
         refused: false,
+        accepted: false,
         storedBytes: 100,
         stored,
         incoming,
@@ -271,6 +278,7 @@ describe("appliquer l'état d'un abonnement reçu de Polar (ADR 0050 §4)", () =
       subscriptionChangeOf({
         payerIsOwner: true,
         refused: false,
+        accepted: false,
         storedBytes: STORED_BYTES,
         stored,
         incoming,
@@ -295,6 +303,7 @@ describe("la fin d'un abonnement rend l'espace Free et enregistre son stockage (
         stored: makeRecorded(),
         incoming: revoked,
         plan: "team",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({
@@ -312,6 +321,7 @@ describe("la fin d'un abonnement rend l'espace Free et enregistre son stockage (
         stored: undefined,
         incoming: revoked,
         plan: "free",
+        accepted: false,
         storedBytes: 0,
       }),
     ).toEqual({
@@ -331,6 +341,7 @@ describe("la fin d'un abonnement rend l'espace Free et enregistre son stockage (
         stored: makeRecorded({ ...revoked, storedBytesAtEnd: STORED_BYTES }),
         incoming: later,
         plan: "free",
+        accepted: false,
         storedBytes: 100,
       }),
     ).toEqual({
@@ -354,6 +365,7 @@ describe("la fin d'un abonnement rend l'espace Free et enregistre son stockage (
         stored: makeRecorded({ ...revoked, storedBytesAtEnd: STORED_BYTES }),
         incoming: next,
         plan: "team",
+        accepted: false,
         storedBytes: 100,
       }),
     ).toEqual({
@@ -381,6 +393,7 @@ describe("un abonnement dont le payeur a supprimé son compte reste suivi (ADR 0
         stored: makeRecorded(WITHOUT_PAYER),
         incoming,
         plan: "team",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({
@@ -404,6 +417,7 @@ describe("un abonnement dont le payeur a supprimé son compte reste suivi (ADR 0
         stored: makeRecorded(WITHOUT_PAYER),
         incoming,
         plan: "team",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({
@@ -421,6 +435,7 @@ describe("un abonnement dont le payeur a supprimé son compte reste suivi (ADR 0
         stored: undefined,
         incoming: makeSubscription(WITHOUT_PAYER),
         plan: "free",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({ kind: "unknown_payer" });
@@ -434,6 +449,7 @@ describe("un abonnement dont le payeur a supprimé son compte reste suivi (ADR 0
         stored: makeRecorded({ ...WITHOUT_PAYER, id: "polar-subscription-0", status: "ended" }),
         incoming: makeSubscription({ ...WITHOUT_PAYER, modifiedAt: secondsAfter(MODIFIED_AT, 60) }),
         plan: "free",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({ kind: "unknown_payer" });
@@ -451,6 +467,7 @@ describe("le payeur d'un nouvel abonnement est un propriétaire de l'espace (ADR
         stored: undefined,
         incoming: makeSubscription(),
         plan: "free",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({ kind: "payer_not_owner" });
@@ -464,6 +481,7 @@ describe("le payeur d'un nouvel abonnement est un propriétaire de l'espace (ADR
         stored: makeRecorded({ id: "polar-subscription-0", status: "ended" }),
         incoming: makeSubscription({ modifiedAt: secondsAfter(MODIFIED_AT, 60) }),
         plan: "free",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({ kind: "payer_not_owner" });
@@ -482,6 +500,7 @@ describe("le payeur d'un nouvel abonnement est un propriétaire de l'espace (ADR
         stored: makeRecorded(),
         incoming,
         plan: "team",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({
@@ -504,6 +523,7 @@ describe("le payeur d'un nouvel abonnement est un propriétaire de l'espace (ADR
         stored: makeRecorded(),
         incoming,
         plan: "team",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({
@@ -521,6 +541,7 @@ describe("le payeur d'un nouvel abonnement est un propriétaire de l'espace (ADR
         stored: undefined,
         incoming: makeSubscription({ payerId: undefined }),
         plan: "free",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({ kind: "unknown_payer" });
@@ -534,6 +555,7 @@ describe("le payeur d'un nouvel abonnement est un propriétaire de l'espace (ADR
         stored: makeRecorded({ id: "polar-subscription-0" }),
         incoming: makeSubscription({ modifiedAt: secondsAfter(MODIFIED_AT, 60) }),
         plan: "team",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({ kind: "other_subscription", storedId: "polar-subscription-0" });
@@ -551,6 +573,7 @@ describe("un abonnement refusé le reste, même si son payeur redevient proprié
         stored: undefined,
         incoming: makeSubscription({ modifiedAt: secondsAfter(MODIFIED_AT, 60) }),
         plan: "free",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({ kind: "payer_not_owner" });
@@ -564,6 +587,7 @@ describe("un abonnement refusé le reste, même si son payeur redevient proprié
         stored: makeRecorded({ id: "polar-subscription-0", status: "ended" }),
         incoming: makeSubscription({ modifiedAt: secondsAfter(MODIFIED_AT, 60) }),
         plan: "free",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({ kind: "payer_not_owner" });
@@ -579,6 +603,7 @@ describe("un abonnement refusé le reste, même si son payeur redevient proprié
         stored: makeRecorded(),
         incoming,
         plan: "team",
+        accepted: false,
         storedBytes: STORED_BYTES,
       }),
     ).toEqual({
@@ -586,5 +611,86 @@ describe("un abonnement refusé le reste, même si son payeur redevient proprié
       subscription: withoutEndStorage(incoming),
       planChange: undefined,
     });
+  });
+});
+
+describe("un abonnement déjà accepté pour l'espace n'est jamais refusé (ADR 0055 §1)", () => {
+  const PAYER_NO_LONGER_OWNER = { payerIsOwner: false };
+  const ACCEPTED_BEFORE = { accepted: true };
+  const LATER_ENDED_SUBSCRIPTION = makeRecorded({
+    id: "polar-subscription-2",
+    status: "ended",
+    modifiedAt: secondsAfter(MODIFIED_AT, 3600),
+  });
+
+  it("un état tardif d'un ancien abonnement, payé par un ancien propriétaire, est périmé", () => {
+    expect(
+      subscriptionChangeOf({
+        ...PAYER_NO_LONGER_OWNER,
+        ...ACCEPTED_BEFORE,
+        refused: false,
+        stored: LATER_ENDED_SUBSCRIPTION,
+        incoming: makeSubscription({ status: "ended" }),
+        plan: "free",
+        storedBytes: STORED_BYTES,
+      }),
+    ).toEqual({ kind: "stale" });
+  });
+
+  it("un ancien abonnement déjà marqué refusé n'est pas refusé une seconde fois", () => {
+    expect(
+      subscriptionChangeOf({
+        ...PAYER_NO_LONGER_OWNER,
+        ...ACCEPTED_BEFORE,
+        refused: true,
+        stored: LATER_ENDED_SUBSCRIPTION,
+        incoming: makeSubscription({ status: "ended" }),
+        plan: "free",
+        storedBytes: STORED_BYTES,
+      }),
+    ).toEqual({ kind: "stale" });
+  });
+
+  it("un état plus récent d'un ancien abonnement s'applique, même si son payeur n'est plus propriétaire", () => {
+    const incoming = makeSubscription({
+      status: "ended",
+      modifiedAt: secondsAfter(MODIFIED_AT, 7200),
+    });
+
+    expect(
+      subscriptionChangeOf({
+        ...PAYER_NO_LONGER_OWNER,
+        ...ACCEPTED_BEFORE,
+        refused: false,
+        stored: LATER_ENDED_SUBSCRIPTION,
+        incoming,
+        plan: "free",
+        storedBytes: STORED_BYTES,
+      }),
+    ).toEqual({
+      kind: "applied",
+      subscription: { ...incoming, storedBytesAtEnd: STORED_BYTES },
+      planChange: undefined,
+    });
+  });
+
+  it("un ancien abonnement ne remplace pas un abonnement en cours", () => {
+    expect(
+      subscriptionChangeOf({
+        ...PAYER_NO_LONGER_OWNER,
+        ...ACCEPTED_BEFORE,
+        refused: false,
+        stored: makeRecorded({
+          id: "polar-subscription-2",
+          modifiedAt: secondsAfter(MODIFIED_AT, 3600),
+        }),
+        incoming: makeSubscription({
+          status: "ended",
+          modifiedAt: secondsAfter(MODIFIED_AT, 7200),
+        }),
+        plan: "team",
+        storedBytes: STORED_BYTES,
+      }),
+    ).toEqual({ kind: "other_subscription", storedId: "polar-subscription-2" });
   });
 });

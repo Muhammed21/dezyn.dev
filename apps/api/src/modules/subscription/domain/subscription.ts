@@ -81,6 +81,7 @@ export const subscriptionChangeOf = ({
   incoming,
   payerIsOwner,
   refused,
+  accepted,
   plan,
   storedBytes,
 }: {
@@ -88,6 +89,7 @@ export const subscriptionChangeOf = ({
   readonly incoming: SpaceSubscription;
   readonly payerIsOwner: boolean;
   readonly refused: boolean;
+  readonly accepted: boolean;
   readonly plan: Plan;
   readonly storedBytes: number;
 }): SubscriptionChange => {
@@ -97,7 +99,8 @@ export const subscriptionChangeOf = ({
   if (stored !== undefined && stored.id !== incoming.id && stored.status !== "ended") {
     return { kind: "other_subscription", storedId: stored.id };
   }
-  if ((refused || !payerIsOwner) && stored?.id !== incoming.id) {
+  const known = accepted || stored?.id === incoming.id;
+  if ((refused || !payerIsOwner) && !known) {
     return { kind: "payer_not_owner" };
   }
   if (stored !== undefined && stored.modifiedAt.getTime() >= incoming.modifiedAt.getTime()) {

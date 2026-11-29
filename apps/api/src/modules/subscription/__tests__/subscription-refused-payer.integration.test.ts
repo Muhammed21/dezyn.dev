@@ -10,7 +10,7 @@ import {
   obtainAccessToken,
   withIdentityApp,
 } from "#testing/authorization-flow.ts";
-import { personalSpaceOf } from "#testing/space-fixtures.ts";
+import { demoteToEditor, personalSpaceOf } from "#testing/space-fixtures.ts";
 import {
   makeMerchantOfRecord,
   makeSubscriptionEvent,
@@ -608,4 +608,87 @@ describe("le refus ne touche jamais l'abonnement d'un propriétaire ni l'abonnem
       { billing: billingWith(merchantOfRecord) },
     );
   });
+});
+
+const seedReplacedSubscription = async (
+  app: App,
+  { owner, other }: Awaited<ReturnType<typeof seedSpaceWithSecondUser>>,
+) => {
+  const events = [
+    { payerId: other.userId, subscriptionId: SUBSCRIPTION_ID, seconds: 0, ended: false },
+    { payerId: other.userId, subscriptionId: SUBSCRIPTION_ID, seconds: 60, ended: true },
+    { payerId: owner.userId, subscriptionId: OTHER_SUBSCRIPTION_ID, seconds: 120, ended: false },
+    { payerId: owner.userId, subscriptionId: OTHER_SUBSCRIPTION_ID, seconds: 180, ended: true },
+  ];
+  for (const { payerId, subscriptionId, seconds, ended } of events) {
+    await postPolarWebhook(app, {
+      event: makeSubscriptionEvent({
+        ...(ended ? { type: "subscription.revoked", status: "canceled" } : {}),
+        spaceId: owner.spaceId,
+        payerId,
+        subscriptionId,
+        modifiedAt: secondsAfter(MODIFIED_AT, seconds),
+      }),
+    });
+  }
+};
+
+describe("un ancien abonnement de l'espace n'est jamais refusé ni remboursé (ADR 0055 §1)", () => {
+  it.each([
+    ["son activation rejouée", { type: "subscription.active", status: "active" }, 0],
+    ["sa révocation rejouée", { type: "subscription.revoked", status: "canceled" }, 60],
+  ] as const)(
+    "%s, après un autre abonnement terminé et la rétrogradation de son payeur, est ignorée comme périmée",
+    (_case, state, seconds) => {
+      const merchantOfRecord = makeMerchantOfRecord();
+      const { records, log } = makeLog();
+      return withIdentityApp(
+        async (app, db) => {
+          const space = await seedSpaceWithSecondUser(app, db, seedOpenOwner);
+          const { owner, other } = space;
+          await seedReplacedSubscription(app, space);
+          await demoteToEditor(db, { spaceId: owner.spaceId, userId: other.userId });
+
+          const response = await postPolarWebhook(app, {
+            event: makeSubscriptionEvent({
+              ...state,
+              spaceId: owner.spaceId,
+              payerId: other.userId,
+              subscriptionId: SUBSCRIPTION_ID,
+              modifiedAt: secondsAfter(MODIFIED_AT, seconds),
+            }),
+          });
+
+          expect(response.status).toBe(200);
+          expect(merchantOfRecord.revocations).toEqual([]);
+          expect(merchantOfRecord.refunds).toEqual([]);
+          expect(await refusedSubscriptionsOf(db, owner.spaceId)).toEqual([]);
+          expect(await planOf(app, owner)).toBe("free");
+          expect(await subscriptionOf(db, owner.spaceId)).toMatchObject({
+            polarSubscriptionId: OTHER_SUBSCRIPTION_ID,
+            status: "ended",
+          });
+          expect(records.filter(({ level }) => level !== "info")).toEqual([]);
+        },
+        { billing: billingWith(merchantOfRecord), log },
+      );
+    },
+  );
+
+  it("la tâche planifiée ne révoque ni ne rembourse un ancien abonnement de l'espace marqué refusé", () =>
+    withIdentityApp(
+      async (app, db) => {
+        const space = await seedSpaceWithSecondUser(app, db, seedOpenOwner);
+        const { owner, other } = space;
+        await seedReplacedSubscription(app, space);
+        await seedRefusedSubscription(db, { spaceId: owner.spaceId, payerId: other.userId });
+        const polar = makeMerchantOfRecord();
+
+        await replayPendingPolarRequests({ db, merchant: polar.merchant, log: () => undefined })();
+
+        expect(polar.revocations).toEqual([]);
+        expect(polar.refunds).toEqual([]);
+      },
+      { billing: billingWith(makeMerchantOfRecord()) },
+    ));
 });

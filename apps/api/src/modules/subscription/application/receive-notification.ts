@@ -33,6 +33,10 @@ export interface SubscriptionStore {
   isUser(userId: string): Promise<boolean>;
   isOpenOwner(membership: { readonly spaceId: string; readonly userId: string }): Promise<boolean>;
   isRefused(subscriptionId: string): Promise<boolean>;
+  isAccepted(subscription: {
+    readonly spaceId: string;
+    readonly subscriptionId: string;
+  }): Promise<boolean>;
   refuse(refusal: {
     readonly subscriptionId: string;
     readonly spaceId: string;
@@ -92,6 +96,7 @@ const recordEvent = ({
       payerIsOwner:
         payerId !== undefined && (await store.isOpenOwner({ spaceId, userId: payerId })),
       refused: await store.isRefused(subscription.id),
+      accepted: await store.isAccepted({ spaceId, subscriptionId: subscription.id }),
       plan,
       storedBytes: await store.storedBytesOf(spaceId),
     });
