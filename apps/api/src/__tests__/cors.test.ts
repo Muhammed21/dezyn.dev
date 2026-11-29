@@ -40,9 +40,28 @@ describe("CORS de l'app web (ADR 0044 §3)", () => {
       expect(response.headers.get("access-control-allow-origin")).toBe(WEB_ORIGIN);
       expect(response.headers.get("access-control-allow-credentials")).toBe("true");
       expect(response.headers.get("access-control-allow-methods")).toBe(
-        "GET,HEAD,POST,PATCH,DELETE",
+        "GET,HEAD,POST,PUT,PATCH,DELETE",
       );
       expect(response.headers.get("access-control-allow-headers")).toBe("content-type");
+    },
+  );
+
+  it.each(["/v1/projects/projet/figma-file", "/v1/projects/projet/code-repository"])(
+    "un préflight PUT vers %s depuis l'origine de WEB_URL est accepté",
+    async (path) => {
+      const app = makeApp({ webUrl: `${WEB_ORIGIN}/` }).app;
+
+      const response = await app.request(`${API}${path}`, {
+        method: "OPTIONS",
+        headers: {
+          origin: WEB_ORIGIN,
+          "access-control-request-method": "PUT",
+          "access-control-request-headers": "content-type",
+        },
+      });
+
+      expect(response.status).toBe(204);
+      expect(response.headers.get("access-control-allow-methods")?.split(",")).toContain("PUT");
     },
   );
 

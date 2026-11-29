@@ -8,7 +8,7 @@ export const webCors = (webUrl: string) => {
   const allowWebOrigin = cors({
     origin: webOrigin,
     credentials: true,
-    allowMethods: ["GET", "HEAD", "POST", "PATCH", "DELETE"],
+    allowMethods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
     allowHeaders: ["content-type"],
   });
   return createMiddleware<AppEnv>(async (c, next) =>
