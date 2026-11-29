@@ -107,7 +107,7 @@ export const registerSetProjectCodeRepository =
       "set_project_code_repository",
       {
         description:
-          "Renseigne, modifie ou retire le dépôt de code d'un projet, la cible de sa PR de tokens : codeRepository vaut { url, path, branch } ou null pour le retirer. url est le lien d'un dépôt GitHub (https://github.com/<propriétaire>/<dépôt>), path le chemin relatif du fichier de tokens .json dans ce dépôt (sans segment ..), branch la branche de base. Un projet a au plus un dépôt de code ; la cible remplace la précédente. Rend le dépôt enregistré (lien, nom complet propriétaire/dépôt, chemin, branche). list_projects le rend avec chaque projet. dezyn n'appelle jamais ce dépôt.",
+          "Renseigne, modifie ou retire le dépôt de code d'un projet, la cible de sa PR de tokens : codeRepository vaut { url, path, branch } ou null pour le retirer. url est le lien d'un dépôt GitHub (https://github.com/<propriétaire>/<dépôt>), path le chemin relatif du fichier de tokens .json dans ce dépôt (lettres, chiffres, . _ - entre les /, sans segment .. ni tiret initial, 255 caractères au plus), branch la branche de base (lettres, chiffres, . _ - et /, sans tiret initial, 255 caractères au plus). Un projet a au plus un dépôt de code ; la cible remplace la précédente. Rend le dépôt enregistré (lien, nom complet propriétaire/dépôt, chemin, branche). list_projects le rend avec chaque projet. dezyn n'appelle jamais ce dépôt.",
         inputSchema: {
           projectId: Uuid,
           codeRepository: z
