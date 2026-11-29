@@ -26,7 +26,12 @@ jobs:
       tier: ${{ steps.tier.outputs.tier }}
       oversized: ${{ steps.tier.outputs.oversized }}
     steps:
+      # The scripts come from the default branch: no script of the PR runs with this job's write token.
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github
       - run: .github/scripts/review-labels.sh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,7 +78,15 @@ jobs:
       - id: head
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - run: .github/scripts/review-threads.sh dump review-threads.json
+      # The PR head is only read; the script that calls the API with the write token comes from the default branch.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: .review-scripts
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - run: .review-scripts/.github/scripts/review-threads.sh dump review-threads.json
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -134,9 +147,12 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # The scripts come from the default branch: no script of the PR runs with this job's write token.
       - uses: actions/checkout@v5
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
+          sparse-checkout: .github
       - name: Resolve fixed threads
         if: needs.review.result == 'success' || needs.review.result == 'failure'
         continue-on-error: true

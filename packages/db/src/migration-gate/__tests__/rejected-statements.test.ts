@@ -502,7 +502,6 @@ describe("rejectedStatements sur les chaînes, identifiants et commentaires de P
     [`CREATE TABLE "token x" ("id" uuid);`, `ALTER TABLE "token" DROP COLUMN "id"`],
     [`CREATE TABLE Token ("id" uuid);`, `ALTER TABLE "Token" DROP COLUMN "id"`],
     [`CREATE TABLE IF NOT EXISTS "token" ("id" uuid);`, `ALTER TABLE "token" DROP COLUMN "id"`],
-    [`CREATE TABLE "token" AS SELECT 1;`, `ALTER TABLE "token" DROP COLUMN "id"`],
     [`CREATE TABLE "a"."b" ("id" uuid);`, `ALTER TABLE "a" DROP COLUMN "id"`],
     [`CREATE TABLE "a" ("id" uuid);`, `ALTER TABLE "a"."b" DROP COLUMN "id"`],
     [`CREATE TABLE "a.b" ("id" uuid);`, `ALTER TABLE "a"."b" DROP COLUMN "id"`],
@@ -668,6 +667,108 @@ describe("rejectedStatements sur les droits accordés et retirés", () => {
     `CREATE SCHEMA`,
     `CREATE SCHEMA 'audit'`,
   ])("demande l'approbation du schéma %s", (statement) => {
+    expect(rejectedStatements(`${statement};`)).toEqual([statement]);
+  });
+});
+
+describe("rejectedStatements sur les écritures déguisées en ajout", () => {
+  it.each([
+    `CREATE TABLE "x" AS WITH d AS (DELETE FROM "identity_user" RETURNING *) SELECT * FROM d`,
+    `CREATE TABLE "x" AS WITH d AS (UPDATE "identity_user" SET "email" = '' RETURNING *) SELECT * FROM d`,
+    `CREATE TABLE "x" AS SELECT 1`,
+    `CREATE TABLE "x" ("a") AS SELECT 1`,
+    `create table x as/* note */select 1`,
+    `CREATE TABLE "x" AS EXECUTE wipe`,
+    `CREATE TABLE "x" EXECUTE wipe`,
+    `CREATE TABLE "x" PARTITION OF "token" FOR VALUES IN ('a')`,
+    `CREATE TABLE IF NOT EXISTS "x" partition of "token" DEFAULT`,
+  ])("demande l'approbation de la table remplie ou rattachée %s", (statement) => {
+    expect(rejectedStatements(`${statement};`)).toEqual([statement.replace("/* note */", " ")]);
+  });
+
+  it.each([
+    `CREATE TABLE "x" ("id" uuid, "note" text DEFAULT 'AS', "total" integer GENERATED ALWAYS AS (1) STORED)`,
+    `CREATE TABLE "x" ("id" uuid) PARTITION BY RANGE ("id")`,
+    `CREATE TABLE "x" ("id" uuid) /* AS SELECT 1 */`,
+    `CREATE TABLE "x" ("as" text, "execute" text, "partition" text)`,
+  ])("accepte la création de la table vide %s", (statement) => {
+    expect(rejectedStatements(`${statement};`)).toEqual([]);
+  });
+
+  it("ne tient pas une table remplie par la migration pour une table créée vide", () => {
+    const sql = `CREATE TABLE "x" ("a") AS SELECT 1;\n--> statement-breakpoint\nALTER TABLE "x" DROP COLUMN "a";`;
+
+    expect(rejectedStatements(sql)).toEqual([
+      `CREATE TABLE "x" ("a") AS SELECT 1`,
+      `ALTER TABLE "x" DROP COLUMN "a"`,
+    ]);
+  });
+
+  it.each([
+    `GRANT SELECT ON "identity_user" TO PUBLIC`,
+    `grant select on "t" to app, public`,
+    `GRANT SELECT ON "t" TO "public"`,
+    `GRANT USAGE ON SCHEMA "audit" TO Public`,
+  ])("demande l'approbation du droit accordé à tous par %s", (statement) => {
+    expect(rejectedStatements(`${statement};`)).toEqual([statement]);
+  });
+
+  it.each([
+    `GRANT USAGE ON SCHEMA public TO app`,
+    `GRANT SELECT ON "public"."t" TO app`,
+    `GRANT SELECT ON "public" TO app`,
+  ])("accepte un droit sur le schéma ou la table nommés public %s", (statement) => {
+    expect(rejectedStatements(`${statement};`)).toEqual([]);
+  });
+
+  it.each([
+    `ALTER TABLE "t" ADD COLUMN "c" text DEFAULT (wipe())`,
+    `ALTER TABLE "t" ADD COLUMN "c" text DEFAULT wipe()`,
+    `ALTER TABLE "t" ADD COLUMN "c" text DEFAULT wipe(1) NOT NULL`,
+    `ALTER TABLE "t" ADD COLUMN "c" text DEFAULT lower('A')`,
+    `ALTER TABLE "t" ADD COLUMN "c" varchar(255) DEFAULT wipe(1)`,
+    `ALTER TABLE "t" ADD COLUMN "c" timestamp DEFAULT evil.now()`,
+    `ALTER TABLE "t" ADD COLUMN "c" timestamp DEFAULT now(1)`,
+    `ALTER TABLE "t" ADD COLUMN "c" integer CHECK (wipe() > 0)`,
+    `ALTER TABLE "t" ADD COLUMN "c" integer GENERATED ALWAYS AS (wipe()) STORED`,
+    `ALTER TABLE "t" ADD COLUMN "c" integer NOT NULL DEFAULT 1 CHECK (wipe(1))`,
+    `ALTER TABLE "t" ADD COLUMN "c" integer DEFAULT 1 ) ( wipe()`,
+    `ALTER TABLE "t" ADD COLUMN "c" numeric(10, x`,
+    `ALTER TABLE "t" ADD COLUMN "c" numeric(10, wipe())`,
+    `ALTER TABLE "t" ADD COLUMN "c" varchar(x)`,
+    `ALTER TABLE "t" ADD COLUMN "c" varchar(a1)`,
+    `ALTER TABLE "t" ADD COLUMN "c" varchar(1a)`,
+    `ALTER TABLE "t" ADD COLUMN "c" varchar()`,
+    `ALTER TABLE "t" ADD COLUMN "c" timestamp DEFAULT "now"() > wipe()`,
+  ])("demande l'approbation de la colonne qui appelle une fonction %s", (statement) => {
+    expect(rejectedStatements(`${statement};`)).toEqual([statement]);
+  });
+
+  it.each([
+    `ALTER TABLE "t" ADD COLUMN "c" timestamp with time zone DEFAULT now() NOT NULL`,
+    `ALTER TABLE "t" ADD COLUMN "c" timestamp(3) DEFAULT NOW ( )`,
+    `ALTER TABLE "t" ADD COLUMN "c" uuid DEFAULT gen_random_uuid() NOT NULL`,
+    `ALTER TABLE "t" ADD COLUMN "c" numeric(10, 2) DEFAULT 0`,
+    `ALTER TABLE "t" ADD COLUMN "c" text[] DEFAULT '{}'`,
+    `ALTER TABLE "t" ADD COLUMN "c" timestamp DEFAULT CURRENT_TIMESTAMP`,
+  ])("accepte la colonne à valeur par défaut littérale ou horodatée %s", (statement) => {
+    expect(rejectedStatements(`${statement};`)).toEqual([]);
+  });
+
+  it("demande l'approbation du rattachement d'une table existante à une table créée", () => {
+    const sql = [
+      `CREATE TABLE "p" ("id" uuid) PARTITION BY LIST ("id");`,
+      `ALTER TABLE "p" ATTACH PARTITION "token" FOR VALUES IN ('a');`,
+    ].join("--> statement-breakpoint\n");
+
+    expect(rejectedStatements(sql)).toEqual([
+      `ALTER TABLE "p" ATTACH PARTITION "token" FOR VALUES IN ('a')`,
+    ]);
+  });
+
+  it("demande l'approbation du rattachement d'une partition à une table existante", () => {
+    const statement = `ALTER TABLE "token" ATTACH PARTITION "x" DEFAULT`;
+
     expect(rejectedStatements(`${statement};`)).toEqual([statement]);
   });
 });
