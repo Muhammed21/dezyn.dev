@@ -4,13 +4,16 @@ type Tokens = readonly Token[];
 type QualifiedName = { readonly parts: readonly string[]; readonly next: number };
 
 const ADDITIVE_PREFIXES = [
-  ["create", "table"],
   ["create", "index"],
   ["create", "unique", "index"],
   ["create", "type"],
 ];
 
 const ADDITIVE_PRIVILEGES = new Set(["select", "insert", "references", "usage"]);
+
+const DEFAULT_CALLS = ["now", "gen_random_uuid"];
+
+const TABLE_FILLERS = ["as", "execute"];
 
 const folded = (text: string): string =>
   text.replaceAll(/[A-Z]/g, (letter) => letter.toLowerCase());
@@ -46,6 +49,33 @@ const depthChange = (token: Token): number => {
   return isSymbol(token, ")") ? -1 : 0;
 };
 
+const depthsBefore = (tokens: Tokens): readonly number[] =>
+  tokens.reduce<{ readonly depth: number; readonly depths: readonly number[] }>(
+    ({ depth, depths }, token) => ({
+      depth: depth + depthChange(token),
+      depths: [...depths, depth],
+    }),
+    { depth: 0, depths: [] },
+  ).depths;
+
+const topLevelTokens = (tokens: Tokens): Tokens => {
+  const depths = depthsBefore(tokens);
+  return tokens.filter((_token, index) => depths[index] === 0);
+};
+
+type Parenthesis = { readonly start: number; readonly inner: Tokens };
+
+const parentheses = (tokens: Tokens): readonly Parenthesis[] =>
+  tokens.flatMap((token, start) => {
+    if (!isSymbol(token, "(")) return [];
+    const rest = tokens.slice(start + 1);
+    const end = rest.findIndex((next) => isSymbol(next, ")"));
+    return [{ start, inner: end === -1 ? rest : rest.slice(0, end) }];
+  });
+
+const containsSequence = (tokens: Tokens, keywords: readonly string[]): boolean =>
+  tokens.some((_token, index) => startsWith(tokens.slice(index), keywords));
+
 const topLevelGroups = (tokens: Tokens): readonly Tokens[] =>
   tokens.reduce<{ readonly depth: number; readonly groups: readonly Tokens[] }>(
     ({ depth, groups }, token) => {
@@ -62,10 +92,37 @@ const topLevelGroups = (tokens: Tokens): readonly Tokens[] =>
 const alteredTable = (tokens: Tokens): QualifiedName | undefined =>
   startsWith(tokens, ["alter", "table"]) ? qualifiedName(tokens, 2) : undefined;
 
+const isEmptyTableCreation = (tokens: Tokens): boolean => {
+  if (!startsWith(tokens, ["create", "table"])) return false;
+  const topLevel = topLevelTokens(tokens);
+  return (
+    !topLevel.some((token) => TABLE_FILLERS.some((keyword) => isKeyword(token, keyword))) &&
+    !containsSequence(topLevel, ["partition", "of"])
+  );
+};
+
 const createdTable = (tokens: Tokens): string[] => {
-  if (!startsWith(tokens, ["create", "table"])) return [];
+  if (!isEmptyTableCreation(tokens)) return [];
   const name = qualifiedName(tokens, 2);
   return name !== undefined && isSymbol(tokens[name.next], "(") ? [tableKey(name)] : [];
+};
+
+const isTypeModifierList = ({ inner }: Parenthesis): boolean =>
+  inner.length > 0 && inner.every((token) => /^\d+$/.test(token.text) || isSymbol(token, ","));
+
+const isTimestampCall = (tokens: Tokens, { start, inner }: Parenthesis): boolean =>
+  inner.length === 0 &&
+  DEFAULT_CALLS.some((name) => isKeyword(tokens[start - 1], name)) &&
+  !isSymbol(tokens[start - 2], ".");
+
+const callsNoFunction = (definition: Tokens): boolean => {
+  const defaultAt = definition.findIndex((token) => isKeyword(token, "default"));
+  const valueStart = defaultAt === -1 ? definition.length : defaultAt;
+  const value = definition.slice(valueStart);
+  return (
+    parentheses(definition.slice(0, valueStart)).every(isTypeModifierList) &&
+    parentheses(value).every((parenthesis) => isTimestampCall(value, parenthesis))
+  );
 };
 
 const isSafeColumnAddition = (tokens: Tokens): boolean => {
@@ -76,6 +133,7 @@ const isSafeColumnAddition = (tokens: Tokens): boolean => {
   }
   const definition = tokens.slice(table.next + 2);
   if (definition.length === 0 || topLevelGroups(definition).length > 1) return false;
+  if (!callsNoFunction(definition)) return false;
   const notNull = definition.some(
     (token, index) => isKeyword(token, "not") && isKeyword(definition[index + 1], "null"),
   );
@@ -96,9 +154,11 @@ const isAdditiveGrant = (tokens: Tokens): boolean => {
   if (!isKeyword(tokens[0], "grant")) return false;
   const on = tokens.findIndex((token) => isKeyword(token, "on"));
   if (on === -1) return false;
+  const grantees = tokens.slice(tokens.findIndex((token) => isKeyword(token, "to")) + 1);
   return (
     topLevelGroups(tokens.slice(1, on)).every(isAdditivePrivilege) &&
-    !tokens.some((token) => isKeyword(token, "with"))
+    !tokens.some((token) => isKeyword(token, "with")) &&
+    !grantees.some((token) => namePart(token) === "public")
   );
 };
 
@@ -110,12 +170,17 @@ const isEmptySchemaCreation = (tokens: Tokens): boolean => {
 
 const altersCreatedTable = (tokens: Tokens, createdTables: ReadonlySet<string>): boolean => {
   const table = alteredTable(tokens);
-  return table !== undefined && createdTables.has(tableKey(table));
+  return (
+    table !== undefined &&
+    createdTables.has(tableKey(table)) &&
+    !containsSequence(topLevelTokens(tokens), ["attach", "partition"])
+  );
 };
 
 const isAdditive = ({ tokens, closed }: Statement, createdTables: ReadonlySet<string>): boolean =>
   closed &&
   (ADDITIVE_PREFIXES.some((prefix) => startsWith(tokens, prefix)) ||
+    isEmptyTableCreation(tokens) ||
     isEmptySchemaCreation(tokens) ||
     isAdditiveGrant(tokens) ||
     isSafeColumnAddition(tokens) ||

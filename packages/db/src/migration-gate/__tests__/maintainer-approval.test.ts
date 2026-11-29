@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { type LabelEvent, labelEvents, maintainerApprover } from "../maintainer-approval.ts";
+import { type LabelEvent, labelEvents, maintainerApproval } from "../maintainer-approval.ts";
 
 const MAINTAINER = "mainteneur";
+const POSED_AT = "2026-11-29T10:00:00Z";
+const REMOVED_AT = "2026-11-29T10:05:00Z";
 
 const makeLabelEvent = (overrides: Partial<LabelEvent> = {}): LabelEvent => ({
   id: 1,
+  createdAt: POSED_AT,
   event: "labeled",
   label: "review:needs-approval",
   actor: "github-actions[bot]",
@@ -16,7 +19,14 @@ const makeLabelEvent = (overrides: Partial<LabelEvent> = {}): LabelEvent => ({
 
 const GATE_POSE = makeLabelEvent({ id: 1 });
 const removalBy = (actor: string, overrides: Partial<LabelEvent> = {}): LabelEvent =>
-  makeLabelEvent({ id: 2, event: "unlabeled", actor, actorType: "User", ...overrides });
+  makeLabelEvent({
+    id: 2,
+    createdAt: REMOVED_AT,
+    event: "unlabeled",
+    actor,
+    actorType: "User",
+    ...overrides,
+  });
 
 const rolesOf =
   (roles: Readonly<Record<string, string>>) =>
@@ -24,17 +34,18 @@ const rolesOf =
     roles[login] ?? "none";
 
 const MAINTAINER_ROLES = rolesOf({ [MAINTAINER]: "admin" });
+const APPROVAL = { approver: MAINTAINER, approvedAt: REMOVED_AT };
 
-describe("maintainerApprover", () => {
+describe("maintainerApproval", () => {
   it.each(["admin", "maintain"])(
     "reconnaît le retrait du label par un utilisateur au rôle %s",
     (role) => {
       expect(
-        maintainerApprover({
+        maintainerApproval({
           events: [GATE_POSE, removalBy(MAINTAINER)],
           roleOf: rolesOf({ [MAINTAINER]: role }),
         }),
-      ).toBe(MAINTAINER);
+      ).toEqual(APPROVAL);
     },
   );
 
@@ -42,7 +53,7 @@ describe("maintainerApprover", () => {
     "refuse le retrait du label par un utilisateur au rôle %s",
     (role) => {
       expect(
-        maintainerApprover({
+        maintainerApproval({
           events: [GATE_POSE, removalBy("contributeur")],
           roleOf: rolesOf({ contributeur: role }),
         }),
@@ -52,7 +63,7 @@ describe("maintainerApprover", () => {
 
   it("refuse le retrait du label par un bot, même d'un rôle admin", () => {
     expect(
-      maintainerApprover({
+      maintainerApproval({
         events: [GATE_POSE, removalBy("github-actions[bot]", { actorType: "Bot" })],
         roleOf: rolesOf({ "github-actions[bot]": "admin" }),
       }),
@@ -61,7 +72,7 @@ describe("maintainerApprover", () => {
 
   it("refuse le retrait fait par une application au nom du mainteneur", () => {
     expect(
-      maintainerApprover({
+      maintainerApproval({
         events: [GATE_POSE, removalBy(MAINTAINER, { viaApp: true })],
         roleOf: MAINTAINER_ROLES,
       }),
@@ -69,8 +80,8 @@ describe("maintainerApprover", () => {
   });
 
   it("ne voit aucune approbation sans retrait du label", () => {
-    expect(maintainerApprover({ events: [GATE_POSE], roleOf: MAINTAINER_ROLES })).toBeUndefined();
-    expect(maintainerApprover({ events: [], roleOf: MAINTAINER_ROLES })).toBeUndefined();
+    expect(maintainerApproval({ events: [GATE_POSE], roleOf: MAINTAINER_ROLES })).toBeUndefined();
+    expect(maintainerApproval({ events: [], roleOf: MAINTAINER_ROLES })).toBeUndefined();
   });
 
   it("annule l'approbation du mainteneur quand un bot repose puis retire le label", () => {
@@ -81,13 +92,13 @@ describe("maintainerApprover", () => {
       makeLabelEvent({ id: 4, event: "unlabeled" }),
     ];
 
-    expect(maintainerApprover({ events, roleOf: MAINTAINER_ROLES })).toBeUndefined();
+    expect(maintainerApproval({ events, roleOf: MAINTAINER_ROLES })).toBeUndefined();
   });
 
   it("annule l'approbation quand le label est reposé après son retrait", () => {
     const events = [GATE_POSE, removalBy(MAINTAINER), makeLabelEvent({ id: 3 })];
 
-    expect(maintainerApprover({ events, roleOf: MAINTAINER_ROLES })).toBeUndefined();
+    expect(maintainerApproval({ events, roleOf: MAINTAINER_ROLES })).toBeUndefined();
   });
 
   it("annule l'approbation quand le mainteneur repose lui-même le label", () => {
@@ -97,7 +108,7 @@ describe("maintainerApprover", () => {
       makeLabelEvent({ id: 3, actor: MAINTAINER, actorType: "User" }),
     ];
 
-    expect(maintainerApprover({ events, roleOf: MAINTAINER_ROLES })).toBeUndefined();
+    expect(maintainerApproval({ events, roleOf: MAINTAINER_ROLES })).toBeUndefined();
   });
 
   it("ignore les événements des autres labels", () => {
@@ -108,7 +119,7 @@ describe("maintainerApprover", () => {
       makeLabelEvent({ id: 4, event: "unlabeled", label: "review:standard" }),
     ];
 
-    expect(maintainerApprover({ events, roleOf: MAINTAINER_ROLES })).toBe(MAINTAINER);
+    expect(maintainerApproval({ events, roleOf: MAINTAINER_ROLES })).toEqual(APPROVAL);
   });
 
   it("ignore les événements qui ne posent ni ne retirent un label", () => {
@@ -118,27 +129,27 @@ describe("maintainerApprover", () => {
       makeLabelEvent({ id: 3, event: "assigned", actor: "contributeur", actorType: "User" }),
     ];
 
-    expect(maintainerApprover({ events, roleOf: MAINTAINER_ROLES })).toBe(MAINTAINER);
+    expect(maintainerApproval({ events, roleOf: MAINTAINER_ROLES })).toEqual(APPROVAL);
   });
 
   it("range les événements par identifiant, pas par leur ordre de lecture", () => {
     const events = [removalBy(MAINTAINER, { id: 2 }), makeLabelEvent({ id: 3 }), GATE_POSE];
 
-    expect(maintainerApprover({ events, roleOf: MAINTAINER_ROLES })).toBeUndefined();
+    expect(maintainerApproval({ events, roleOf: MAINTAINER_ROLES })).toBeUndefined();
     expect(
-      maintainerApprover({
+      maintainerApproval({
         events: [removalBy(MAINTAINER, { id: 3 }), makeLabelEvent({ id: 2 })],
         roleOf: MAINTAINER_ROLES,
       }),
-    ).toBe(MAINTAINER);
+    ).toEqual(APPROVAL);
   });
 });
 
 describe("labelEvents", () => {
   it("lit les événements de label sortis en TSV par l'API des événements du ticket", () => {
     const tsv = [
-      "11\tlabeled\treview:needs-approval\tgithub-actions[bot]\tBot\tfalse",
-      "12\tunlabeled\treview:needs-approval\tmainteneur\tUser\ttrue",
+      `11\t${POSED_AT}\tlabeled\treview:needs-approval\tgithub-actions[bot]\tBot\tfalse`,
+      `12\t${REMOVED_AT}\tunlabeled\treview:needs-approval\tmainteneur\tUser\ttrue`,
       "",
     ].join("\n");
 
@@ -146,6 +157,7 @@ describe("labelEvents", () => {
       makeLabelEvent({ id: 11 }),
       makeLabelEvent({
         id: 12,
+        createdAt: REMOVED_AT,
         event: "unlabeled",
         actor: "mainteneur",
         actorType: "User",
@@ -155,17 +167,21 @@ describe("labelEvents", () => {
   });
 
   it.each([
-    ["l'identifiant n'est pas un entier", "12a\tunlabeled\treview:needs-approval\tm\tUser\tfalse"],
+    [
+      "l'identifiant n'est pas un entier",
+      "12a\tT\tunlabeled\treview:needs-approval\tm\tUser\tfalse",
+    ],
     [
       "l'identifiant ne commence pas par un chiffre",
-      "a12\tunlabeled\treview:needs-approval\tm\tUser\tfalse",
+      "a12\tT\tunlabeled\treview:needs-approval\tm\tUser\tfalse",
     ],
-    ["le dernier champ manque", "12\tunlabeled\treview:needs-approval\tm\tUser"],
+    ["le dernier champ manque", "12\tT\tunlabeled\treview:needs-approval\tm\tUser"],
     [
       "le dernier champ n'est pas un booléen",
-      "12\tunlabeled\treview:needs-approval\tm\tUser\tnull",
+      "12\tT\tunlabeled\treview:needs-approval\tm\tUser\tnull",
     ],
-    ["un champ de trop suit", "12\tunlabeled\treview:needs-approval\tm\tUser\tfalse\tx"],
+    ["un champ de trop suit", "12\tT\tunlabeled\treview:needs-approval\tm\tUser\tfalse\tx"],
+    ["la date manque", "12\tunlabeled\treview:needs-approval\tm\tUser\tfalse"],
   ])("écarte une ligne dont %s", (_reason, line) => {
     expect(labelEvents(line)).toEqual([]);
   });

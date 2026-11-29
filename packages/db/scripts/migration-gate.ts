@@ -6,13 +6,15 @@ import {
   approvalFingerprint,
   approvalRecord,
   approvalRecordBody,
+  recordApprover,
 } from "../src/migration-gate/approval-record.ts";
 import { gateDecision } from "../src/migration-gate/gate-decision.ts";
 import { gateSummary } from "../src/migration-gate/gate-summary.ts";
 import {
   APPROVAL_LABEL,
+  type MaintainerApproval,
   labelEvents,
-  maintainerApprover,
+  maintainerApproval,
 } from "../src/migration-gate/maintainer-approval.ts";
 import { migrationFindings, pullRequestFiles } from "../src/migration-gate/migration-findings.ts";
 
@@ -82,15 +84,15 @@ const roleOf = (login: string): string => {
   }
 };
 
-const approverOf = (): string | undefined =>
-  maintainerApprover({
+const approvalOf = (): MaintainerApproval | undefined =>
+  maintainerApproval({
     events: labelEvents(
       run("gh", [
         "api",
         "--paginate",
         `${issue}/events`,
         "--jq",
-        '.[] | [.id, .event, (.label.name // ""), (.actor.login // ""), (.actor.type // ""), (.performed_via_github_app != null)] | @tsv',
+        '.[] | [.id, .created_at, .event, (.label.name // ""), (.actor.login // ""), (.actor.type // ""), (.performed_via_github_app != null)] | @tsv',
       ]),
     ),
     roleOf,
@@ -102,7 +104,7 @@ const comments = (): readonly IssueComment[] =>
     "--paginate",
     `${issue}/comments`,
     "--jq",
-    ".[] | {id, author: .user.login, authorType: .user.type, body} | @json",
+    ".[] | {id, author: .user.login, authorType: .user.type, body, createdAt: .created_at, updatedAt: .updated_at} | @json",
   ])
     .split("\n")
     .filter((line) => line !== "")
@@ -113,11 +115,16 @@ const comments = (): readonly IssueComment[] =>
         author: text(field(comment, "author")) ?? "",
         authorType: text(field(comment, "authorType")) ?? "",
         body: text(field(comment, "body")) ?? "",
+        createdAt: text(field(comment, "createdAt")) ?? "",
+        updatedAt: text(field(comment, "updatedAt")) ?? "",
       };
     });
 
 const record = hasFindings ? approvalRecord(comments()) : undefined;
-const approver = hasFindings && !labelPresent ? approverOf() : undefined;
+const approver = recordApprover({
+  approval: hasFindings && !labelPresent ? approvalOf() : undefined,
+  record,
+});
 
 const decision = gateDecision({
   hasFindings,
