@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { withIdentityApp } from "#testing/authorization-flow.ts";
 import { seedProject } from "#testing/project-fixtures.ts";
+import { addToken, makeColorToken, PRIMARY_BLUE } from "#testing/token-fixtures.ts";
 
-import { exposeOverHttp, recipePromptOf } from "../dezyn-over-http.ts";
+import { exportedTokensOf, exposeOverHttp, recipePromptOf } from "../dezyn-over-http.ts";
+
+const UNKNOWN_PROJECT_ID = "4f2a9c1e-7b3d-4e8a-9f10-2c5d6e7f8a9b";
 
 describe("l'évaluation branche la vraie IA sur le MCP de dezyn en local", () => {
   it("sert le MCP de dezyn sur un port local, avec le vrai jeton OAuth du membre", () =>
@@ -63,5 +66,24 @@ describe("l'évaluation branche la vraie IA sur le MCP de dezyn en local", () =>
       await expect(
         recipePromptOf(app, { accessToken, projectId, recipe: "recette_inconnue" }),
       ).rejects.toThrow("prompts/get recette_inconnue");
+    }));
+
+  it("obtient l'export des tokens validés du projet du scénario", () =>
+    withIdentityApp(async (app, db) => {
+      const member = await seedProject(app, db);
+      await addToken(app, { ...member, token: makeColorToken() });
+
+      expect(await exportedTokensOf(app, member)).toEqual({
+        couleur: { fond: { primaire: { $type: "color", $value: PRIMARY_BLUE } } },
+      });
+    }));
+
+  it("rend null quand dezyn refuse l'export", () =>
+    withIdentityApp(async (app, db) => {
+      const { accessToken } = await seedProject(app, db);
+
+      expect(
+        await exportedTokensOf(app, { accessToken, projectId: UNKNOWN_PROJECT_ID }),
+      ).toBeNull();
     }));
 });

@@ -30,8 +30,16 @@ export type ObservedEntry = {
   readonly outcome: unknown;
 };
 
+export type ObservedCodeRepository = {
+  readonly url: string;
+  readonly fullName: string;
+  readonly path: string;
+  readonly branch: string;
+};
+
 export type Observation = {
   readonly figmaFile: { readonly url: string; readonly key: string } | null;
+  readonly codeRepository: ObservedCodeRepository | null;
   readonly modes: readonly string[];
   readonly tokens: readonly ObservedToken[];
   readonly batches: readonly ObservedBatch[];
@@ -41,12 +49,41 @@ export type Observation = {
 const outcomeOf = (after: unknown): unknown =>
   typeof after === "object" && after !== null && "outcome" in after ? after.outcome : undefined;
 
+const codeRepositoryOf = (
+  project:
+    | {
+        readonly codeRepositoryUrl: string | null;
+        readonly codeRepositoryFullName: string | null;
+        readonly codeRepositoryPath: string | null;
+        readonly codeRepositoryBranch: string | null;
+      }
+    | undefined,
+): ObservedCodeRepository | null =>
+  project?.codeRepositoryUrl == null ||
+  project.codeRepositoryFullName == null ||
+  project.codeRepositoryPath == null ||
+  project.codeRepositoryBranch == null
+    ? null
+    : {
+        url: project.codeRepositoryUrl,
+        fullName: project.codeRepositoryFullName,
+        path: project.codeRepositoryPath,
+        branch: project.codeRepositoryBranch,
+      };
+
 export const observeProject = async (
   db: PostgresDatabase,
   projectId: string,
 ): Promise<Observation> => {
   const [project] = await db.orm
-    .select({ url: schema.project.figmaFileUrl, key: schema.project.figmaFileKey })
+    .select({
+      url: schema.project.figmaFileUrl,
+      key: schema.project.figmaFileKey,
+      codeRepositoryUrl: schema.project.codeRepositoryUrl,
+      codeRepositoryFullName: schema.project.codeRepositoryFullName,
+      codeRepositoryPath: schema.project.codeRepositoryPath,
+      codeRepositoryBranch: schema.project.codeRepositoryBranch,
+    })
     .from(schema.project)
     .where(eq(schema.project.id, projectId));
   const modes = await db.orm
@@ -106,6 +143,7 @@ export const observeProject = async (
   return {
     figmaFile:
       project?.url == null || project.key == null ? null : { url: project.url, key: project.key },
+    codeRepository: codeRepositoryOf(project),
     modes: modes.map(({ name }) => name),
     tokens: tokens.map(({ name, figmaState, declaredAt }) => ({ name, figmaState, declaredAt })),
     batches: batches.map((batch) => ({

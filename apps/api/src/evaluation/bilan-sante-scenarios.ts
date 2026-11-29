@@ -192,7 +192,7 @@ const bilan = (scenario: {
 }): EvalScenario => ({
   recipe: RECIPE,
   name: scenario.name,
-  figmaFiles: [],
+  fakes: {},
   agentMustCallTools: true,
   seed: scenario.seed,
   check: (run) => [

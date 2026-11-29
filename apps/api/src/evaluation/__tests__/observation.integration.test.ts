@@ -26,7 +26,7 @@ const callTool = async (
 };
 
 describe("l'évaluation observe en base ce qu'un passage de recette a laissé dans un projet", () => {
-  it("rend le fichier Figma, les tokens validés et leur état Figma, les lots et le contenu de leurs propositions, et l'historique", () =>
+  it("rend le fichier Figma, le dépôt de code, les tokens validés et leur état Figma, les lots et le contenu de leurs propositions, et l'historique", () =>
     withIdentityApp(
       async (app, db) => {
         const { accessToken, projectId } = await seedProject(app, db);
@@ -34,6 +34,18 @@ describe("l'évaluation observe en base ce qu'un passage de recette a laissé da
           accessToken,
           name: "set_project_figma_file",
           args: { projectId, url: FIGMA_URL },
+        });
+        await callTool(app, {
+          accessToken,
+          name: "set_project_code_repository",
+          args: {
+            projectId,
+            codeRepository: {
+              url: "https://github.com/acme/design-system",
+              path: "tokens/tokens.json",
+              branch: "main",
+            },
+          },
         });
         await addToken(app, { accessToken, projectId, token: makeColorToken() });
         await callTool(app, {
@@ -64,6 +76,12 @@ describe("l'évaluation observe en base ce qu'un passage de recette a laissé da
 
         expect(observed).toEqual({
           figmaFile: { url: FIGMA_URL, key: FIGMA_KEY },
+          codeRepository: {
+            url: "https://github.com/acme/design-system",
+            fullName: "acme/design-system",
+            path: "tokens/tokens.json",
+            branch: "main",
+          },
           modes: [],
           tokens: [
             { name: "couleur.fond.primaire", figmaState: "synced", declaredAt: DECLARED_AT },

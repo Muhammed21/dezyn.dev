@@ -19,6 +19,7 @@ const GREY = { colorSpace: "srgb", components: [0.45, 0.45, 0.45], alpha: 1 };
 
 const makeObservation = (overrides: Partial<Observation> = {}): Observation => ({
   figmaFile: null,
+  codeRepository: null,
   modes: [],
   tokens: [],
   batches: [],
@@ -62,6 +63,8 @@ const makeRun = (after: Partial<Observation>, before: Partial<Observation> = {})
   before: makeObservation(before),
   after: makeObservation({ history: READ_ENTRIES, ...after }),
   startedAt: STARTED_AT,
+  exported: {},
+  github: null,
 });
 
 const WITHOUT_CHECK_CONTRAST = READ_ENTRIES.filter(({ action }) => action !== "mcp.check_contrast");
@@ -75,7 +78,7 @@ const scenario = (name: string) => {
 };
 
 describe("les scénarios d'évaluation du bilan de santé (#430)", () => {
-  it("couvrent les sept situations de la spec, sans fichier Figma", () => {
+  it("couvrent les sept situations de la spec, sans faux serveur", () => {
     expect(BILAN_SANTE_SCENARIOS.map(({ recipe, name }) => `${recipe}/${name}`)).toEqual([
       "bilan_sante/projet-sain",
       "bilan_sante/doublon-source-claire",
@@ -85,7 +88,9 @@ describe("les scénarios d'évaluation du bilan de santé (#430)", () => {
       "bilan_sante/alias-deja-en-attente",
       "bilan_sante/paires-manquantes",
     ]);
-    expect(BILAN_SANTE_SCENARIOS.flatMap(({ figmaFiles }) => figmaFiles)).toEqual([]);
+    expect(BILAN_SANTE_SCENARIOS.map(({ fakes }) => fakes)).toEqual(
+      BILAN_SANTE_SCENARIOS.map(() => ({})),
+    );
   });
 
   it("exigent tous que l'IA appelle des outils MCP", () => {

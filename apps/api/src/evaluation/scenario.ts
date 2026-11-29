@@ -1,12 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { FakeFigmaFile } from "./fake-figma.ts";
+import type { GithubRun, ScenarioFakes } from "./fake-servers.ts";
 import type { ObservedBatch, ObservedEntry, Observation } from "./observation.ts";
 
 export type ScenarioRun = {
   readonly before: Observation;
   readonly after: Observation;
   readonly startedAt: Date;
+  readonly exported: unknown;
+  readonly github: GithubRun | null;
 };
 
 export type ScenarioFixture = {
@@ -19,7 +21,7 @@ export type ScenarioFixture = {
 export type EvalScenario = {
   readonly recipe: string;
   readonly name: string;
-  readonly figmaFiles: readonly FakeFigmaFile[];
+  readonly fakes: ScenarioFakes;
   readonly agentMustCallTools: boolean;
   readonly seed: (fixture: ScenarioFixture) => Promise<void>;
   readonly check: (run: ScenarioRun) => readonly string[];
