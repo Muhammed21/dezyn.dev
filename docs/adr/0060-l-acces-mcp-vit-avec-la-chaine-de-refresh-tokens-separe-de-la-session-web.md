@@ -1,6 +1,6 @@
 # 0060 — L'accès MCP vit avec la chaîne de refresh tokens, séparé de la session web
 
-- Statut : Accepté
+- Statut : Accepté — §3 (une coupure ne vaut que pour ce qui a été émis jusqu'à elle) et §4 (le retrait d'une IA et « Déconnecter partout » coupent toutes les chaînes) amendés par [0064](0064-un-membre-retire-l-acces-d-une-ia-depuis-son-compte-en-coupant-toutes-ses-chaines-de-refresh-tokens.md)
 - Date : 2026-11-25
 - Décideurs : Muhammed Cavus
 - Amende : ADR 0018 (§2, chaque appel vérifie la chaîne de refresh tokens du jeton, et non plus l'expiration de la session web ; §3, un rejeu hors fenêtre coupe aussi toutes les chaînes de l'utilisateur)
