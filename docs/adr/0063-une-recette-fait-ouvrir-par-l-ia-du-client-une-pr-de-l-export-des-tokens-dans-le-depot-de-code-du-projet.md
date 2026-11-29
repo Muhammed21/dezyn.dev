@@ -12,7 +12,7 @@ Les tokens validés d'un projet font foi dans dezyn (ADR 0001), mais le code de 
 Faits du dépôt :
 
 - dezyn n'appelle l'API d'aucun outil de design ou de code (ADR 0003 §1). L'IA du client écrit un design de la plateforme là où elle décide, avec ses propres accès (ADR 0003 §3). La régression visuelle a déjà écarté un appel de dezyn à GitHub (ADR 0005, option G et §3).
-- `export_tokens` et `GET /v1/projects/:id/tokens/export` rendent les tokens validés du projet : un document DTCG imbriqué sans modes, un document Resolver avec modes (ADR 0039 §2 et §3). Les tokens y sont rangés par nom. Un projet dont deux tokens validés sont en conflit de nom ne s'exporte pas (ADR 0039 §5).
+- `export_tokens` et `GET /v1/projects/:id/tokens/export` rendent les tokens validés du projet : un document DTCG imbriqué sans modes, un document Resolver avec modes (ADR 0039 §2 et §3). Un projet dont deux tokens validés sont en conflit de nom ne s'exporte pas (ADR 0039 §5).
 - Les tokens validés ne viennent pas que des lots : l'écriture directe d'un membre (ADR 0026 §4), l'import (ADR 0041) et l'ajout d'un mode (ADR 0062) écrivent des tokens validés d'emblée.
 - Un lot n'a pas d'état « validé » : ses propositions se valident une à une ou ensemble (ADR 0013).
 - dezyn sert des recettes en prompt MCP, que l'IA du client choisit de suivre, à la demande ou planifiées hors de dezyn (ADR 0059 §1 et §7). Chaque passage écrit dans un seul lot (ADR 0059 §2), et l'évaluation vérifie la base (ADR 0059 §3).
@@ -195,7 +195,7 @@ Ce volet précise l'ADR 0059 §3 : les vérifications d'une recette qui écrit h
 
 - **L'IA ouvre une PR de plus, ou une PR sans changement** : les scénarios vérifient une seule PR de tokens ouverte, et aucune PR quand rien n'a changé.
 - **L'IA écrit autre chose que l'export** (fichier retouché, autre chemin) : les scénarios vérifient que le fichier de la cible égale l'export ; la PR reste relue par l'équipe avant fusion.
-- **Un export qui change d'ordre d'un passage à l'autre ferait des PR sans changement réel** : l'export range les tokens par nom et les modes dans leur ordre (ADR 0039 §3).
+- **Un export qui change d'ordre d'un passage à l'autre ferait des PR sans changement réel** : la comparaison porte sur le contenu JSON (§4), où l'ordre des clés ne compte pas ; seul l'ordre des modes est fixé par l'ADR 0039 §3.
 - **Un membre change la cible** et le passage suivant écrit ailleurs : le changement entre dans l'historique, avec l'état avant et après.
 - **L'accès de l'IA au dépôt tombe dans une routine planifiée** : seule la documentation de la planification en dépend ; l'accès MCP à dezyn tient sans humain jusqu'à 180 jours (ADR 0060).
 
