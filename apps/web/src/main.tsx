@@ -10,6 +10,7 @@ import { accountRoute } from "./modules/identity/presentation/account-route.tsx"
 import { signInRoute } from "./modules/identity/presentation/sign-in-route.tsx";
 import { signUpRoute } from "./modules/identity/presentation/sign-up-route.tsx";
 import { projectBanners } from "./modules/project/presentation/project-banners.tsx";
+import { projectCodeRepository } from "./modules/project/presentation/project-code-repository.tsx";
 import { projectFigmaFile } from "./modules/project/presentation/project-figma-file.tsx";
 import { projectFigmaSurvey } from "./modules/project/presentation/project-figma-survey.tsx";
 import { spaceProjectsRoute } from "./modules/project/presentation/space-projects-route.tsx";
@@ -89,6 +90,10 @@ const appRouter = ({
     readProject: projects.readProject,
     setFigmaFile: projects.setFigmaFile,
   });
+  const ProjectCodeRepository = projectCodeRepository({
+    readProject: projects.readProject,
+    setCodeRepository: projects.setCodeRepository,
+  });
   const ProjectFigmaSurvey = projectFigmaSurvey({
     readProject: projects.readProject,
     subscribe: projectEvents.subscribe,
@@ -104,6 +109,7 @@ const appRouter = ({
     ProjectBanners,
     ProjectFigmaSurvey,
     ProjectFigmaFile,
+    ProjectCodeRepository,
     ProjectModeAddition,
   ]);
 

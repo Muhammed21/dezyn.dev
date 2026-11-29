@@ -18,9 +18,19 @@ export type ProjectCreationFailure =
 
 export type FigmaFile = { readonly url: string; readonly key: string };
 
+export type CodeRepository = {
+  readonly url: string;
+  readonly fullName: string;
+  readonly path: string;
+  readonly branch: string;
+};
+
+export type CodeRepositoryTarget = Omit<CodeRepository, "fullName">;
+
 export type ListedProject = Project & {
   readonly historyPurgedAt: Date | undefined;
   readonly figmaFile: FigmaFile | undefined;
+  readonly codeRepository: CodeRepository | undefined;
 };
 
 export type ProjectDetails = ListedProject & {
@@ -30,6 +40,8 @@ export type ProjectDetails = ListedProject & {
 export type ProjectsFailure = "unauthenticated" | "not_found" | "unavailable" | "invalid_response";
 
 export type FigmaFileFailure = ProjectsFailure | "invalid_figma_file";
+
+export type CodeRepositoryFailure = ProjectsFailure | "invalid_code_repository";
 
 const PURGE_NOTICE_MS = 7 * 24 * 60 * 60 * 1000;
 

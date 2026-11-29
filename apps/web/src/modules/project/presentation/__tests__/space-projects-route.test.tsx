@@ -56,6 +56,7 @@ const makeProject = (overrides: Partial<ListedProject> = {}): ListedProject => (
   createdAt: CREATED_AT,
   historyPurgedAt: undefined,
   figmaFile: undefined,
+  codeRepository: undefined,
   ...overrides,
 });
 

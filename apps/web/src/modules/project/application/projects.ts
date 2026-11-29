@@ -1,7 +1,10 @@
-import { CreateProjectInput, FigmaFileInput, Uuid } from "@repo/contracts";
+import { CodeRepositoryInput, CreateProjectInput, FigmaFileInput, Uuid } from "@repo/contracts";
 import { err, type Result } from "@repo/result";
 
 import type {
+  CodeRepository,
+  CodeRepositoryFailure,
+  CodeRepositoryTarget,
   FigmaFile,
   FigmaFileFailure,
   ListedProject,
@@ -55,5 +58,21 @@ export const projectUseCases = ({ gateway }: { readonly gateway: ProjectGateway 
       return err("invalid_figma_file");
     }
     return gateway.setFigmaFile({ projectId, url: input.data.url });
+  },
+  setCodeRepository: async ({
+    projectId,
+    codeRepository,
+  }: {
+    readonly projectId: string;
+    readonly codeRepository: CodeRepositoryTarget | null;
+  }): Promise<Result<CodeRepository | undefined, CodeRepositoryFailure>> => {
+    if (!isUuid(projectId)) {
+      return err("not_found");
+    }
+    const input = CodeRepositoryInput.safeParse({ codeRepository });
+    if (!input.success) {
+      return err("invalid_code_repository");
+    }
+    return gateway.setCodeRepository({ projectId, codeRepository: input.data.codeRepository });
   },
 });

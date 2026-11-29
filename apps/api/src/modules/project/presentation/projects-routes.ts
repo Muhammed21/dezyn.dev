@@ -4,12 +4,12 @@ import { planRequired } from "#modules/space/contracts/plan.ts";
 import type { MemberEnv } from "#platform/member-identity.ts";
 import { FORBIDDEN, problemResponse } from "#platform/problem.ts";
 import { validate } from "#platform/validate.ts";
-import { CreateProjectInput, FigmaFileInput, Uuid } from "@repo/contracts";
+import { CodeRepositoryInput, CreateProjectInput, FigmaFileInput, Uuid } from "@repo/contracts";
 
 import type { ProjectUseCases } from "../application/project-use-cases.ts";
 import { listedProjectOutputOf } from "./project-output.ts";
 
-export const projectRoutes = ({ readProject, setFigmaFile }: ProjectUseCases) =>
+export const projectRoutes = ({ readProject, setFigmaFile, setCodeRepository }: ProjectUseCases) =>
   new Hono<MemberEnv>()
     .get("/:projectId", async (c) => {
       const projectId = Uuid.safeParse(c.req.param("projectId")).data;
@@ -40,6 +40,20 @@ export const projectRoutes = ({ readProject, setFigmaFile }: ProjectUseCases) =>
         correlationId: c.get("correlationId"),
       });
       return set.ok ? c.json({ figmaFile: set.value }) : c.notFound();
+    })
+    .put("/:projectId/code-repository", validate("json", CodeRepositoryInput), async (c) => {
+      const projectId = Uuid.safeParse(c.req.param("projectId")).data;
+      if (projectId === undefined) {
+        return c.notFound();
+      }
+      const set = await setCodeRepository({
+        projectId,
+        userId: c.get("identity").userId,
+        clientId: null,
+        codeRepository: c.req.valid("json").codeRepository,
+        correlationId: c.get("correlationId"),
+      });
+      return set.ok ? c.json({ codeRepository: set.value }) : c.notFound();
     });
 
 export const projectsRoutes = ({ createProject, listProjects }: ProjectUseCases) =>

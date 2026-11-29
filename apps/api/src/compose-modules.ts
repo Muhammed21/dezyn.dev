@@ -10,6 +10,7 @@ import type { ProjectChannel } from "#modules/project/contracts/project-channel.
 import type { ProjectSignals } from "#modules/project/contracts/project-signals.ts";
 import {
   bestEffortSignals,
+  codeRepositoryModule,
   figmaFileModule,
   projectLockOn,
   projectModule,
@@ -98,6 +99,13 @@ export const composeModules = ({
     readProject: readProject({ access, projects: projectsOnly.reader }),
     subscribeToProject: subscribeToProject({ access, channel }),
     setFigmaFile: figmaFileModule({
+      db,
+      access,
+      historyWriterOn: writerOn,
+      signals: projectSignals,
+      clock,
+    }),
+    setCodeRepository: codeRepositoryModule({
       db,
       access,
       historyWriterOn: writerOn,

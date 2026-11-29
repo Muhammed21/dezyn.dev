@@ -26,6 +26,7 @@ describe("can : ce que peut faire un membre dans un espace (ADR 0017 §3)", () =
     ["un propriétaire", "member.manage", true, OWNER],
     ["un propriétaire", "subscription.checkout", true, OWNER],
     ["un propriétaire", "project.setFigmaFile", true, OWNER],
+    ["un propriétaire", "project.setCodeRepository", true, OWNER],
     ["un éditeur", "space.read", true, EDITOR],
     ["un éditeur", "project.create", false, EDITOR],
     ["un éditeur", "member.invite", false, EDITOR],
@@ -38,6 +39,7 @@ describe("can : ce que peut faire un membre dans un espace (ADR 0017 §3)", () =
     ["un éditeur", "member.manage", false, EDITOR],
     ["un éditeur", "subscription.checkout", false, EDITOR],
     ["un éditeur", "project.setFigmaFile", true, EDITOR],
+    ["un éditeur", "project.setCodeRepository", true, EDITOR],
     ["un non-membre", "space.read", false, undefined],
     ["un non-membre", "project.create", false, undefined],
     ["un non-membre", "member.invite", false, undefined],
@@ -50,6 +52,7 @@ describe("can : ce que peut faire un membre dans un espace (ADR 0017 §3)", () =
     ["un non-membre", "member.manage", false, undefined],
     ["un non-membre", "subscription.checkout", false, undefined],
     ["un non-membre", "project.setFigmaFile", false, undefined],
+    ["un non-membre", "project.setCodeRepository", false, undefined],
   ])("%s, pour %s : %s", (_who, action, allowed, membership) => {
     expect(can({ membership, action })).toBe(allowed);
   });
@@ -65,6 +68,7 @@ describe("allowedActionsOf : les actions qu'un rôle accorde, pour les clients (
       "space.read",
       "member.leave",
       "project.setFigmaFile",
+      "project.setCodeRepository",
       "token.create",
       "token.delete",
       "token.declareFigmaState",
@@ -79,7 +83,7 @@ describe("allowedActionsOf : les actions qu'un rôle accorde, pour les clients (
     expect(allowedActionsOf(role)).toEqual(ACTIONS.filter((action) => can({ membership, action })));
   });
 
-  it("le domaine connaît les 12 actions, chacune une fois", () => {
-    expect(new Set(ACTIONS).size).toBe(12);
+  it("le domaine connaît les 13 actions, chacune une fois", () => {
+    expect(new Set(ACTIONS).size).toBe(13);
   });
 });

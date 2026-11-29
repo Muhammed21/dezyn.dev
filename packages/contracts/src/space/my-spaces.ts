@@ -13,6 +13,7 @@ export const ACTIONS = [
   "member.leave",
   "member.manage",
   "project.setFigmaFile",
+  "project.setCodeRepository",
   "token.create",
   "token.delete",
   "token.declareFigmaState",

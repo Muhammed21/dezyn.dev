@@ -30,6 +30,12 @@ export {
   figmaFileOf,
   FigmaFileOutput,
 } from "./project/figma-file.ts";
+export {
+  type CodeRepository,
+  CodeRepositoryInput,
+  codeRepositoryOf,
+  CodeRepositoryOutput,
+} from "./project/code-repository.ts";
 export { DeclaredFigmaStatesOutput, TokenOutput, TokensOutput } from "./token/tokens.ts";
 export {
   AddedModeOutput,

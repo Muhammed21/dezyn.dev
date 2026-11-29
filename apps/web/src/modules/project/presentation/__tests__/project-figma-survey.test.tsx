@@ -27,6 +27,7 @@ const makeProject = (overrides: Partial<ProjectDetails> = {}): ProjectDetails =>
   createdAt: new Date("2026-01-01T09:00:00.000Z"),
   historyPurgedAt: undefined,
   figmaFile: undefined,
+  codeRepository: undefined,
   lastFigmaSurveyAt: undefined,
   ...overrides,
 });

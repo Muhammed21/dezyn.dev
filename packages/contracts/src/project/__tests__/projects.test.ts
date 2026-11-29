@@ -8,6 +8,7 @@ const makeProject = (overrides: Readonly<Record<string, unknown>> = {}) => ({
   createdAt: "2026-10-19T09:00:00.000Z",
   historyPurgedAt: null,
   figmaFile: null,
+  codeRepository: null,
   ...overrides,
 });
 

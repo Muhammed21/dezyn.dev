@@ -171,6 +171,7 @@ const makeListedProject = (overrides: Readonly<Record<string, unknown>> = {}) =>
   createdAt: "2026-11-11T18:00:00.000Z",
   historyPurgedAt: null,
   figmaFile: null,
+  codeRepository: null,
   ...overrides,
 });
 
@@ -208,6 +209,7 @@ describe("liste des projets d'un espace dans l'app web (ADR 0044)", () => {
           createdAt: new Date("2026-11-11T18:00:00.000Z"),
           historyPurgedAt: undefined,
           figmaFile: undefined,
+          codeRepository: undefined,
         },
         {
           id: purged.id,
@@ -216,6 +218,7 @@ describe("liste des projets d'un espace dans l'app web (ADR 0044)", () => {
           createdAt: new Date("2026-11-11T18:00:00.000Z"),
           historyPurgedAt: new Date("2026-11-10T08:00:00.000Z"),
           figmaFile: undefined,
+          codeRepository: undefined,
         },
       ]),
     );
@@ -304,6 +307,7 @@ describe("lecture d'un projet seul dans l'app web", () => {
         createdAt: new Date("2026-11-11T18:00:00.000Z"),
         historyPurgedAt: new Date("2026-11-10T08:00:00.000Z"),
         figmaFile: undefined,
+        codeRepository: undefined,
         lastFigmaSurveyAt: undefined,
       }),
     );
@@ -327,6 +331,14 @@ describe("lecture d'un projet seul dans l'app web", () => {
     const read = await projects.readProject({ projectId: PROJECT_ID });
 
     expect(read).toEqual(ok(expect.objectContaining({ figmaFile: FIGMA_FILE })));
+  });
+
+  it("donne le dépôt de code du projet, avec son lien, son nom complet, son chemin et sa branche", async () => {
+    const { projects } = answering(json(makeReadProject({ codeRepository: CODE_REPOSITORY }), 200));
+
+    const read = await projects.readProject({ projectId: PROJECT_ID });
+
+    expect(read).toEqual(ok(expect.objectContaining({ codeRepository: CODE_REPOSITORY })));
   });
 
   it("donne un projet jamais purgé sans date de purge", async () => {
@@ -464,5 +476,119 @@ describe("fichier Figma d'un projet dans l'app web (ADR 0059 §4)", () => {
     expect(await projects.setFigmaFile({ projectId: PROJECT_ID, url: FIGMA_URL })).toEqual(
       err("invalid_response"),
     );
+  });
+});
+
+const CODE_REPOSITORY_TARGET = {
+  url: "https://github.com/acme/design-system",
+  path: "tokens/tokens.json",
+  branch: "main",
+};
+const CODE_REPOSITORY = { ...CODE_REPOSITORY_TARGET, fullName: "acme/design-system" };
+
+describe("dépôt de code d'un projet dans l'app web (ADR 0063 §1)", () => {
+  it("envoie la cible rognée à l'API, en JSON, avec le cookie du navigateur", async () => {
+    const { projects, calls } = answering(json({ codeRepository: CODE_REPOSITORY }, 200));
+
+    await projects.setCodeRepository({
+      projectId: PROJECT_ID,
+      codeRepository: {
+        url: ` ${CODE_REPOSITORY_TARGET.url} `,
+        path: " tokens/tokens.json ",
+        branch: " main ",
+      },
+    });
+
+    expect(calls).toEqual([
+      {
+        url: `${API_URL}/v1/projects/${PROJECT_ID}/code-repository`,
+        init: {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ codeRepository: CODE_REPOSITORY_TARGET }),
+          credentials: "include",
+        },
+      },
+    ]);
+  });
+
+  it("donne le dépôt de code enregistré", async () => {
+    const { projects } = answering(json({ codeRepository: CODE_REPOSITORY }, 200));
+
+    expect(
+      await projects.setCodeRepository({
+        projectId: PROJECT_ID,
+        codeRepository: CODE_REPOSITORY_TARGET,
+      }),
+    ).toEqual(ok(CODE_REPOSITORY));
+  });
+
+  it("retire le dépôt de code en envoyant null", async () => {
+    const { projects, calls } = answering(json({ codeRepository: null }, 200));
+
+    const removed = await projects.setCodeRepository({
+      projectId: PROJECT_ID,
+      codeRepository: null,
+    });
+
+    expect(removed).toEqual(ok(undefined));
+    expect(calls.map(({ init }) => init.body)).toEqual([JSON.stringify({ codeRepository: null })]);
+  });
+
+  it.each([
+    ["un dépôt hors de GitHub", { url: "https://gitlab.com/acme/design-system" }],
+    ["un chemin qui remonte hors du dépôt", { path: "../tokens.json" }],
+    ["un fichier qui n'est pas en JSON", { path: "tokens.css" }],
+    ["une branche vide", { branch: "  " }],
+  ])("donne invalid_code_repository pour %s, sans appeler l'API", async (_case, overrides) => {
+    const { projects, calls } = answering(json({ codeRepository: CODE_REPOSITORY }, 200));
+
+    expect(
+      await projects.setCodeRepository({
+        projectId: PROJECT_ID,
+        codeRepository: { ...CODE_REPOSITORY_TARGET, ...overrides },
+      }),
+    ).toEqual(err("invalid_code_repository"));
+    expect(calls).toEqual([]);
+  });
+
+  it("donne not_found pour un projet qui n'est pas un UUID, sans appeler l'API", async () => {
+    const { projects, calls } = answering(json({ codeRepository: CODE_REPOSITORY }, 200));
+
+    expect(
+      await projects.setCodeRepository({
+        projectId: "projet-1",
+        codeRepository: CODE_REPOSITORY_TARGET,
+      }),
+    ).toEqual(err("not_found"));
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    [400, "invalid_code_repository"],
+    [401, "unauthenticated"],
+    [404, "not_found"],
+    [500, "unavailable"],
+    [403, "invalid_response"],
+  ])("donne sur une réponse %i l'échec attendu", async (status, failure) => {
+    const { projects } = answering(json({ title: "Refus" }, status));
+
+    expect(
+      await projects.setCodeRepository({
+        projectId: PROJECT_ID,
+        codeRepository: CODE_REPOSITORY_TARGET,
+      }),
+    ).toEqual(err(failure));
+  });
+
+  it("donne invalid_response sur un corps sans dépôt de code", async () => {
+    const { projects } = answering(json({}, 200));
+
+    expect(
+      await projects.setCodeRepository({
+        projectId: PROJECT_ID,
+        codeRepository: CODE_REPOSITORY_TARGET,
+      }),
+    ).toEqual(err("invalid_response"));
   });
 });

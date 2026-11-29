@@ -16,6 +16,10 @@ export const project = pgTable(
     historyPurgedAt: timestamp("history_purged_at", { withTimezone: true }),
     figmaFileUrl: text("figma_file_url"),
     figmaFileKey: text("figma_file_key"),
+    codeRepositoryUrl: text("code_repository_url"),
+    codeRepositoryFullName: text("code_repository_full_name"),
+    codeRepositoryPath: text("code_repository_path"),
+    codeRepositoryBranch: text("code_repository_branch"),
   },
   (table) => [index("project_space_id_idx").on(table.spaceId)],
 );

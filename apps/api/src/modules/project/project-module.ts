@@ -12,10 +12,12 @@ export { durableObjectRooms, type ProjectRooms } from "./infrastructure/durable-
 
 import { createProject } from "./application/create-project.ts";
 import { listProjects } from "./application/list-projects.ts";
+import { setCodeRepository } from "./application/set-code-repository.ts";
 import { setFigmaFile } from "./application/set-figma-file.ts";
 import type { ProjectSignals } from "./domain/project-signals.ts";
 import { postgresProjectLock } from "./infrastructure/postgres-project-lock.ts";
 import {
+  postgresCodeRepositoryUnitOfWork,
   postgresFigmaFileUnitOfWork,
   postgresProjectFinder,
   postgresProjectLister,
@@ -66,6 +68,26 @@ export const figmaFileModule = ({
   setFigmaFile({
     access,
     unitOfWork: postgresFigmaFileUnitOfWork({ db, historyWriterOn }),
+    signals,
+    now: clock,
+  });
+
+export const codeRepositoryModule = ({
+  db,
+  access,
+  historyWriterOn,
+  signals,
+  clock,
+}: {
+  readonly db: PostgresDatabase;
+  readonly access: ProjectAccess;
+  readonly historyWriterOn: (tx: PostgresTransaction) => HistoryWriter;
+  readonly signals: ProjectSignals;
+  readonly clock: Clock;
+}) =>
+  setCodeRepository({
+    access,
+    unitOfWork: postgresCodeRepositoryUnitOfWork({ db, historyWriterOn }),
     signals,
     now: clock,
   });

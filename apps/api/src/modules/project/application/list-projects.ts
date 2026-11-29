@@ -1,5 +1,5 @@
 import { can, type MembershipReader } from "#modules/space/contracts/membership.ts";
-import type { FigmaFile } from "@repo/contracts";
+import type { CodeRepository, FigmaFile } from "@repo/contracts";
 import { err, ok, type Result } from "@repo/result";
 
 import type { Project } from "../domain/project.ts";
@@ -7,6 +7,7 @@ import type { Project } from "../domain/project.ts";
 export type ListedProject = Omit<Project, "spaceId"> & {
   readonly historyPurgedAt: Date | null;
   readonly figmaFile: FigmaFile | null;
+  readonly codeRepository: CodeRepository | null;
 };
 
 export interface ProjectLister {
