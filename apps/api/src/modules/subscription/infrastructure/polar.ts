@@ -100,29 +100,49 @@ const REFUSED_SUBSCRIPTION_KEY = "dezyn_refused_subscription_id";
 
 const REFUND_COMMENT = "Abonnement payé par un utilisateur qui n'est pas propriétaire de l'espace";
 
-const PAGE = { page: 1, limit: 100 } as const;
+const PAGE_LIMIT = 100;
 
-const PolarOrders = z.object({
-  items: z.array(
-    z.object({ id: z.string(), paid: z.boolean(), refundable_amount: z.number().int() }),
-  ),
+const PolarPagination = z.object({
+  items: z.array(z.unknown()),
+  pagination: z.object({ max_page: z.number().int() }),
 });
 
-const PolarRefunds = z.object({
-  items: z.array(
-    z.object({
-      order_id: z.string(),
-      status: z.string(),
-      metadata: z.record(z.string(), z.unknown()),
-    }),
-  ),
+const allPagesOf = async <T>({
+  listPage,
+  item,
+}: {
+  readonly listPage: (query: { readonly page: number; readonly limit: number }) => Promise<unknown>;
+  readonly item: z.ZodType<T>;
+}): Promise<readonly T[]> => {
+  const first = PolarPagination.parse(await listPage({ page: 1, limit: PAGE_LIMIT }));
+  const next = await Promise.all(
+    Array.from({ length: Math.max(first.pagination.max_page - 1, 0) }, async (_, index) =>
+      PolarPagination.parse(await listPage({ page: index + 2, limit: PAGE_LIMIT })),
+    ),
+  );
+  return [first, ...next].flatMap(({ items }) => z.array(item).parse(items));
+};
+
+const PolarOrder = z.object({
+  id: z.string(),
+  paid: z.boolean(),
+  refundable_amount: z.number().int(),
+});
+
+const PolarRefund = z.object({
+  order_id: z.string(),
+  status: z.string(),
+  metadata: z.record(z.string(), z.unknown()),
 });
 
 const LIVE_REFUND_STATUSES: ReadonlySet<string> = new Set(["pending", "succeeded"]);
 
-const refundedOrdersOf = (refunds: z.infer<typeof PolarRefunds>, subscriptionId: string) =>
+const refundedOrdersOf = (
+  refunds: readonly z.infer<typeof PolarRefund>[],
+  subscriptionId: string,
+) =>
   new Set(
-    refunds.items
+    refunds
       .filter(
         ({ status, metadata }) =>
           LIVE_REFUND_STATUSES.has(status) && metadata[REFUSED_SUBSCRIPTION_KEY] === subscriptionId,
@@ -215,9 +235,12 @@ export const polarMerchantOfRecord = ({
     },
     refundAll: async ({ spaceId, subscriptionId }) => {
       try {
-        const orders = PolarOrders.parse(
-          await listOrders(client)({ subscription_id: subscriptionId, ...PAGE }),
-        ).items.filter(({ paid }) => paid);
+        const orders = (
+          await allPagesOf({
+            listPage: (page) => listOrders(client)({ subscription_id: subscriptionId, ...page }),
+            item: PolarOrder,
+          })
+        ).filter(({ paid }) => paid);
         if (orders.length === 0) {
           log({
             level: "warn",
@@ -228,9 +251,10 @@ export const polarMerchantOfRecord = ({
           return err("unavailable");
         }
         const refunded = refundedOrdersOf(
-          PolarRefunds.parse(
-            await listRefunds(client)({ subscription_id: subscriptionId, ...PAGE }),
-          ),
+          await allPagesOf({
+            listPage: (page) => listRefunds(client)({ subscription_id: subscriptionId, ...page }),
+            item: PolarRefund,
+          }),
           subscriptionId,
         );
         const refundable = orders.filter(

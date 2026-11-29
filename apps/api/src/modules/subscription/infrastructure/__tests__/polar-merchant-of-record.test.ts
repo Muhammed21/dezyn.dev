@@ -610,3 +610,90 @@ describe("le remboursement intégral chez Polar d'un abonnement refusé (ADR 005
       },
     ));
 });
+
+const pageOf = (path: string) => Number(new URL(path, "http://polar").searchParams.get("page"));
+
+const pagedListOf = (pages: readonly (readonly unknown[])[], path: string) => ({
+  items: pages[pageOf(path) - 1] ?? [],
+  pagination: { total_count: pages.flat().length, max_page: pages.length },
+});
+
+const pagedRoutesWith =
+  ({
+    orderPages,
+    refundPages = [[]],
+  }: {
+    readonly orderPages: readonly (readonly unknown[])[];
+    readonly refundPages?: readonly (readonly unknown[])[];
+  }) =>
+  ({ method, path }: { readonly method: string; readonly path: string }): PolarAnswer => {
+    if (method === "GET" && path.startsWith("/v1/orders/")) {
+      return { status: 200, answer: pagedListOf(orderPages, path) };
+    }
+    if (method === "GET" && path.startsWith("/v1/refunds/")) {
+      return { status: 200, answer: pagedListOf(refundPages, path) };
+    }
+    return { status: 201, answer: makePolarRefund() };
+  };
+
+const THIRD_ORDER_ID = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
+
+describe("le remboursement d'un abonnement refusé lit toutes les pages de Polar (ADR 0055 §2)", () => {
+  it("rembourse les commandes payées de chaque page, pas seulement de la première", () =>
+    withRoutedPolar(
+      pagedRoutesWith({
+        orderPages: [
+          [makePolarOrder()],
+          [makePolarOrder({ id: SECOND_ORDER_ID })],
+          [makePolarOrder({ id: THIRD_ORDER_ID })],
+        ],
+      }),
+      async ({ baseUrl, received }) => {
+        const refunded = await merchantAt(baseUrl).refundAll(REFUSAL);
+
+        expect(refunded).toEqual({ ok: true, value: undefined });
+        const bodies = refundsCreated(received).map(({ body }) => body);
+        expect(bodies).toHaveLength(3);
+        expect(bodies).toEqual(
+          expect.arrayContaining(
+            [ORDER_ID, SECOND_ORDER_ID, THIRD_ORDER_ID].map((order_id) =>
+              expect.objectContaining({ order_id }),
+            ),
+          ),
+        );
+      },
+    ));
+
+  it("ne rembourse pas une seconde fois une commande dont le remboursement de dezyn est sur une page suivante", () =>
+    withRoutedPolar(
+      pagedRoutesWith({
+        orderPages: [[makePolarOrder()]],
+        refundPages: [
+          [makePolarRefund({ order_id: THIRD_ORDER_ID })],
+          [makePolarRefund({ order_id: ORDER_ID })],
+        ],
+      }),
+      async ({ baseUrl, received }) => {
+        const refunded = await merchantAt(baseUrl).refundAll(REFUSAL);
+
+        expect(refunded).toEqual({ ok: true, value: undefined });
+        expect(refundsCreated(received)).toEqual([]);
+      },
+    ));
+
+  it("une page suivante en erreur rend le remboursement indisponible, sans rien rembourser", () =>
+    withRoutedPolar(
+      (request) =>
+        request.method === "GET" && pageOf(request.path) === 2
+          ? { status: 500, answer: { detail: "Internal Server Error" } }
+          : pagedRoutesWith({
+              orderPages: [[makePolarOrder()], [makePolarOrder({ id: SECOND_ORDER_ID })]],
+            })(request),
+      async ({ baseUrl, received }) => {
+        const refunded = await merchantAt(baseUrl).refundAll(REFUSAL);
+
+        expect(refunded).toEqual({ ok: false, error: "unavailable" });
+        expect(refundsCreated(received)).toEqual([]);
+      },
+    ));
+});

@@ -261,6 +261,19 @@ export const postgresSubscriptionUnitOfWork = (db: PostgresDatabase): Subscripti
             .where(eq(spaceRefusedSubscription.polarSubscriptionId, subscriptionId));
           return refused !== undefined;
         },
+        isAccepted: async ({ spaceId, subscriptionId }) => {
+          const [accepted] = await tx
+            .select({ id: spacePlanChange.id })
+            .from(spacePlanChange)
+            .where(
+              and(
+                eq(spacePlanChange.spaceId, spaceId),
+                eq(spacePlanChange.polarSubscriptionId, subscriptionId),
+              ),
+            )
+            .limit(1);
+          return accepted !== undefined;
+        },
         refuse: async ({ subscriptionId, spaceId, payerId, at }) => {
           await tx
             .insert(spaceRefusedSubscription)
@@ -324,9 +337,9 @@ export const postgresSubscriptionUnitOfWork = (db: PostgresDatabase): Subscripti
     ),
 });
 
-const unsettled = or(
-  isNull(spaceRefusedSubscription.revokedAt),
-  isNull(spaceRefusedSubscription.refundedAt),
+const settleable = and(
+  or(isNull(spaceRefusedSubscription.revokedAt), isNull(spaceRefusedSubscription.refundedAt)),
+  sql`not exists (select 1 from ${spacePlanChange} where ${spacePlanChange.spaceId} = ${spaceRefusedSubscription.spaceId} and ${spacePlanChange.polarSubscriptionId} = ${spaceRefusedSubscription.polarSubscriptionId})`,
 );
 
 export const postgresRefusals = (db: PostgresDatabase): Refusals => ({
@@ -337,7 +350,7 @@ export const postgresRefusals = (db: PostgresDatabase): Refusals => ({
         subscriptionId: spaceRefusedSubscription.polarSubscriptionId,
       })
       .from(spaceRefusedSubscription)
-      .where(unsettled),
+      .where(settleable),
   claim: async ({ subscriptionId, at, staleBefore }) => {
     const [claimed] = await db.orm
       .update(spaceRefusedSubscription)
@@ -345,7 +358,7 @@ export const postgresRefusals = (db: PostgresDatabase): Refusals => ({
       .where(
         and(
           eq(spaceRefusedSubscription.polarSubscriptionId, subscriptionId),
-          unsettled,
+          settleable,
           or(
             isNull(spaceRefusedSubscription.settlingSince),
             lt(spaceRefusedSubscription.settlingSince, staleBefore),
