@@ -11,6 +11,10 @@ describe("le registre des recettes (ADR 0059 §1)", () => {
     expect(RECIPES.map(({ name }) => name)).toContain("bilan_sante");
   });
 
+  it("sert la PR de tokens", () => {
+    expect(RECIPES.map(({ name }) => name)).toContain("pr_tokens");
+  });
+
   it("donne à chaque recette un nom unique, en minuscules et soulignés", () => {
     const names = RECIPES.map(({ name }) => name);
 

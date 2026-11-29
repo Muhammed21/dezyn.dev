@@ -275,3 +275,90 @@ describe("prompts/get rend la recette du relevé Figma pour un projet (ADR 0059 
       },
     ));
 });
+
+const CODE_REPOSITORY = {
+  url: "https://github.com/acme/design-system",
+  path: "tokens/tokens.json",
+  branch: "main",
+};
+
+const getPrTokens = (app: App, { token, projectId }: { token: string; projectId: string }) =>
+  getPrompt(app, { token, name: "pr_tokens", args: { projectId } });
+
+describe("prompts/get rend la recette de la PR de tokens pour un projet (ADR 0063 §2)", () => {
+  it("prompts/list la liste, avec le projet en paramètre requis", () =>
+    withIdentityApp(async (app) => {
+      const { accessToken } = await obtainAccessToken(app);
+
+      const listed = await (
+        await callMcp(app, { token: accessToken, method: "prompts/list" })
+      ).json();
+
+      expect(listed.result.prompts).toContainEqual(
+        expect.objectContaining({
+          name: "pr_tokens",
+          title: "PR de tokens",
+          arguments: [expect.objectContaining({ name: "projectId", required: true })],
+        }),
+      );
+    }));
+
+  it("avec le dépôt de code du projet, en entrant dans son historique", () =>
+    withIdentityApp(async (app, db) => {
+      const { accessToken, projectId } = await seedProject(app, db);
+      await callMcp(app, {
+        token: accessToken,
+        method: "tools/call",
+        params: {
+          name: "set_project_code_repository",
+          arguments: { projectId, codeRepository: CODE_REPOSITORY },
+        },
+      });
+
+      const text = recipeTextOf(await getPrTokens(app, { token: accessToken, projectId }));
+
+      expect(text).toContain(
+        "Le dépôt de code du projet est https://github.com/acme/design-system (acme/design-system) : le fichier de tokens est tokens/tokens.json, et la branche de base main.",
+      );
+      expect(text).not.toContain("demande à l'utilisateur la cible");
+      expect((await historyByApi(app, { accessToken, projectId })).entries[0]).toMatchObject({
+        action: "mcp.pr_tokens",
+        after: { outcome: "success", input: {} },
+      });
+    }));
+
+  it("sans dépôt de code, consigne de demander la cible puis de l'enregistrer", () =>
+    withIdentityApp(async (app, db) => {
+      const { accessToken, projectId } = await seedProject(app, db);
+
+      const text = recipeTextOf(await getPrTokens(app, { token: accessToken, projectId }));
+
+      expect(text).toContain("Le projet n'a pas encore de dépôt de code.");
+      expect(text).toContain("set_project_code_repository");
+    }));
+
+  it("refuse un projet inconnu, sans entrée d'historique", () =>
+    withIdentityApp(async (app, db) => {
+      const { accessToken } = await seedProject(app, db);
+
+      const reply = await getPrTokens(app, { token: accessToken, projectId: UNKNOWN_PROJECT_ID });
+
+      expect(reply).toMatchObject({
+        error: { message: expect.stringContaining("Projet introuvable") },
+      });
+      expect(await db.orm.select().from(schema.historyEntry)).toHaveLength(1);
+    }));
+
+  it("refuse un projet que l'utilisateur ne voit pas, sans entrée dans son historique", () =>
+    withIdentityApp(async (app, db) => {
+      const { projectId } = await seedProject(app, db);
+      const grace = await obtainAccessToken(app, { user: GRACE });
+
+      const reply = await getPrTokens(app, { token: grace.accessToken, projectId });
+
+      expect(reply).toMatchObject({
+        error: { message: expect.stringContaining("Projet introuvable") },
+      });
+      expect(await actionsOf(db, projectId)).toEqual(["project.created"]);
+    }));
+});

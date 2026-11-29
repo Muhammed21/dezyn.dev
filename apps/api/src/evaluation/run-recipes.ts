@@ -2,8 +2,8 @@ import { startIdentityApp } from "#testing/authorization-flow.ts";
 import { seedProject } from "#testing/project-fixtures.ts";
 import { followRecipe } from "@repo/recipe-agent";
 
-import { exposeOverHttp, recipePromptOf } from "./dezyn-over-http.ts";
-import { fakeFigmaServer } from "./fake-figma.ts";
+import { exportedTokensOf, exposeOverHttp, recipePromptOf } from "./dezyn-over-http.ts";
+import { startFakeServers, systemPromptOf } from "./fake-servers.ts";
 import { observeProject } from "./observation.ts";
 import { RECIPE_SCENARIOS } from "./recipe-scenarios.ts";
 import { scenarioFixtureOf } from "./scenario-fixture.ts";
@@ -11,11 +11,6 @@ import type { EvalScenario } from "./scenario.ts";
 import { settingsOf } from "./settings.ts";
 
 const MAX_TURNS = 80;
-
-const SYSTEM_PROMPT = [
-  "Tu es l'IA du client d'une équipe produit, branchée sur deux serveurs MCP : dezyn, la plateforme de design de l'équipe, et figma, qui lit les variables d'un fichier Figma par get_local_variables avec la clé du fichier.",
-  "Personne ne te répond pendant ton travail. Si la consigne te demande d'interroger l'utilisateur, arrête-toi et pose ta question dans ton compte rendu final.",
-].join("\n");
 
 type RunOutcome = {
   readonly failures: readonly string[];
@@ -60,12 +55,14 @@ const runOnApp = async ({
   try {
     const member = await seedProject(app, db);
     await scenario.seed(scenarioFixtureOf({ app, db, member }));
+    const exported = await exportedTokensOf(app, member);
+    const fakes = startFakeServers({ fakes: scenario.fakes, exported });
     const before = await observeProject(db, member.projectId);
     const startedAt = new Date();
     const prompt = await recipePromptOf(app, { ...member, recipe: scenario.recipe });
     const session = await followRecipe({
       model,
-      systemPrompt: SYSTEM_PROMPT,
+      systemPrompt: systemPromptOf(scenario.fakes),
       prompt,
       remoteServers: {
         dezyn: {
@@ -73,7 +70,7 @@ const runOnApp = async ({
           headers: { authorization: `Bearer ${member.accessToken}` },
         },
       },
-      localServers: { figma: fakeFigmaServer(scenario.figmaFiles) },
+      localServers: fakes.localServers,
       maxTurns: MAX_TURNS,
       requireToolCall: scenario.agentMustCallTools,
       log: verbose ? verboseLog : undefined,
@@ -83,7 +80,13 @@ const runOnApp = async ({
     }
     const after = await observeProject(db, member.projectId);
     return {
-      failures: scenario.check({ before, after, startedAt }),
+      failures: scenario.check({
+        before,
+        after,
+        startedAt,
+        exported,
+        github: fakes.githubRun(),
+      }),
       costUsd: session.value.costUsd,
     };
   } finally {

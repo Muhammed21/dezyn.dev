@@ -17,6 +17,7 @@ const FIGMA_FILE = {
 
 const makeObservation = (overrides: Partial<Observation> = {}): Observation => ({
   figmaFile: FIGMA_FILE,
+  codeRepository: null,
   modes: [],
   tokens: [],
   batches: [],
@@ -54,6 +55,8 @@ const makeRun = (after: Partial<Observation>, before: Partial<Observation> = {})
   before: makeObservation(before),
   after: makeObservation(after),
   startedAt: STARTED_AT,
+  exported: {},
+  github: null,
 });
 
 const scenario = (name: string) => {
@@ -75,6 +78,12 @@ describe("les scénarios d'évaluation du relevé Figma (#398)", () => {
       "releve_figma/mode-seulement-dans-figma",
       "releve_figma/fichier-figma-non-renseigne",
     ]);
+  });
+
+  it("branchent le faux Figma, et lui seul", () => {
+    expect(RELEVE_FIGMA_SCENARIOS.map(({ fakes }) => Object.keys(fakes))).toEqual(
+      RELEVE_FIGMA_SCENARIOS.map(() => ["figma"]),
+    );
   });
 
   it("exigent que l'IA appelle des outils MCP, sauf quand le fichier Figma manque et qu'elle doit seulement le demander", () => {

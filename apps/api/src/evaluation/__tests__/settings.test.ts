@@ -6,7 +6,7 @@ import { settingsOf } from "../settings.ts";
 const makeScenario = (overrides: Partial<EvalScenario> = {}): EvalScenario => ({
   recipe: "releve_figma",
   name: "premier-releve",
-  figmaFiles: [],
+  fakes: {},
   agentMustCallTools: true,
   seed: async () => undefined,
   check: () => [],

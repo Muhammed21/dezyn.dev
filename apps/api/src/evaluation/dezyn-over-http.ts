@@ -52,3 +52,13 @@ export const recipePromptOf = async (
   }
   return texts.join("\n\n");
 };
+
+export const exportedTokensOf = async (
+  app: App,
+  { accessToken, projectId }: { accessToken: string; projectId: string },
+): Promise<unknown> => {
+  const response = await app.request(`${BASE_URL}/v1/projects/${projectId}/tokens/export`, {
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  return response.ok ? response.json() : null;
+};

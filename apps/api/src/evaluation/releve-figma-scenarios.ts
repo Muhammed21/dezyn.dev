@@ -129,7 +129,8 @@ const unchangedProject = (run: ScenarioRun): readonly string[] => [
 ];
 
 const releve = (
-  scenario: Omit<EvalScenario, "recipe" | "check" | "agentMustCallTools"> & {
+  scenario: Omit<EvalScenario, "recipe" | "check" | "agentMustCallTools" | "fakes"> & {
+    readonly figmaFiles: readonly FakeFigmaFile[];
     readonly agentMustCallTools?: boolean;
     readonly batch: (run: ScenarioRun) => ExpectedBatch;
     readonly states: Readonly<Record<string, string | null>>;
@@ -137,7 +138,7 @@ const releve = (
 ): EvalScenario => ({
   recipe: RECIPE,
   name: scenario.name,
-  figmaFiles: scenario.figmaFiles,
+  fakes: { figma: scenario.figmaFiles },
   agentMustCallTools: scenario.agentMustCallTools ?? true,
   seed: scenario.seed,
   check: (run) => [
