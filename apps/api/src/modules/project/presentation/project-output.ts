@@ -6,10 +6,12 @@ export const listedProjectOutputOf = ({
   createdAt,
   historyPurgedAt,
   figmaFile,
+  codeRepository,
 }: ListedProject) => ({
   id,
   name,
   createdAt: createdAt.toISOString(),
   historyPurgedAt: historyPurgedAt?.toISOString() ?? null,
   figmaFile,
+  codeRepository,
 });

@@ -30,6 +30,7 @@ const EDITOR_ACTIONS = [
   "space.read",
   "member.leave",
   "project.setFigmaFile",
+  "project.setCodeRepository",
   "token.create",
   "token.delete",
   "token.declareFigmaState",

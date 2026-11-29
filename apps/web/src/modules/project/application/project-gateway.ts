@@ -1,6 +1,9 @@
 import type { Result } from "@repo/result";
 
 import type {
+  CodeRepository,
+  CodeRepositoryFailure,
+  CodeRepositoryTarget,
   FigmaFile,
   FigmaFileFailure,
   ListedProject,
@@ -26,4 +29,8 @@ export type ProjectGateway = {
     readonly projectId: string;
     readonly url: string | null;
   }) => Promise<Result<FigmaFile | undefined, FigmaFileFailure>>;
+  readonly setCodeRepository: (change: {
+    readonly projectId: string;
+    readonly codeRepository: CodeRepositoryTarget | null;
+  }) => Promise<Result<CodeRepository | undefined, CodeRepositoryFailure>>;
 };

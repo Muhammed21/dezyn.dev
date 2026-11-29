@@ -71,6 +71,7 @@ describe("un membre lit un projet seul, avec son espace (ADR 0042 §6)", () => {
         createdAt: expect.any(String),
         historyPurgedAt: null,
         figmaFile: null,
+        codeRepository: null,
         lastFigmaSurveyAt: null,
       });
     }));

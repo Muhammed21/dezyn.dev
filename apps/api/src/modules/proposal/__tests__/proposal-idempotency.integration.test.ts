@@ -429,6 +429,7 @@ describe("write_tokens relancé avec la même clé d'idempotence rejoue son prem
     "close_proposal_batch",
     "declare_figma_states",
     "set_project_figma_file",
+    "set_project_code_repository",
   ])(
     "annonce idempotencyKey comme un argument optionnel de %s, et dit quand le réutiliser",
     (toolName) =>
@@ -466,6 +467,7 @@ describe("write_tokens relancé avec la même clé d'idempotence rejoue son prem
         "declare_figma_states",
         "delete_tokens",
         "open_proposal_batch",
+        "set_project_code_repository",
         "set_project_figma_file",
         "write_tokens",
       ]);

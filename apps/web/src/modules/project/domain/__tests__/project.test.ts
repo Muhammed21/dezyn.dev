@@ -19,6 +19,7 @@ const makeListedProject = (overrides: Partial<ListedProject> = {}): ListedProjec
   createdAt: new Date("2026-09-01T12:00:00.000Z"),
   historyPurgedAt: undefined,
   figmaFile: undefined,
+  codeRepository: undefined,
   ...overrides,
 });
 

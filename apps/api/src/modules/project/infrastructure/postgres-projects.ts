@@ -9,6 +9,7 @@ import { schema } from "@repo/db";
 import type { ProjectUnitOfWork } from "../application/create-project.ts";
 import type { ProjectLister } from "../application/list-projects.ts";
 import type { ProjectReader } from "../application/read-project.ts";
+import type { CodeRepositoryUnitOfWork } from "../application/set-code-repository.ts";
 import type { FigmaFileUnitOfWork } from "../application/set-figma-file.ts";
 import type { ProjectFinder } from "../domain/project.ts";
 
@@ -24,29 +25,82 @@ type StoredFigmaFileColumns = {
 const figmaFileOfRow = ({ figmaFileUrl, figmaFileKey }: StoredFigmaFileColumns) =>
   figmaFileUrl === null || figmaFileKey === null ? null : { url: figmaFileUrl, key: figmaFileKey };
 
-const withFigmaFile = <Row extends StoredFigmaFileColumns>({
+type StoredCodeRepositoryColumns = {
+  readonly codeRepositoryUrl: string | null;
+  readonly codeRepositoryFullName: string | null;
+  readonly codeRepositoryPath: string | null;
+  readonly codeRepositoryBranch: string | null;
+};
+
+const codeRepositoryOfRow = ({
+  codeRepositoryUrl,
+  codeRepositoryFullName,
+  codeRepositoryPath,
+  codeRepositoryBranch,
+}: StoredCodeRepositoryColumns) =>
+  codeRepositoryUrl === null ||
+  codeRepositoryFullName === null ||
+  codeRepositoryPath === null ||
+  codeRepositoryBranch === null
+    ? null
+    : {
+        url: codeRepositoryUrl,
+        fullName: codeRepositoryFullName,
+        path: codeRepositoryPath,
+        branch: codeRepositoryBranch,
+      };
+
+const withTargets = <Row extends StoredFigmaFileColumns & StoredCodeRepositoryColumns>({
   figmaFileUrl,
   figmaFileKey,
+  codeRepositoryUrl,
+  codeRepositoryFullName,
+  codeRepositoryPath,
+  codeRepositoryBranch,
   ...row
-}: Row) => ({ ...row, figmaFile: figmaFileOfRow({ figmaFileUrl, figmaFileKey }) });
+}: Row) => ({
+  ...row,
+  figmaFile: figmaFileOfRow({ figmaFileUrl, figmaFileKey }),
+  codeRepository: codeRepositoryOfRow({
+    codeRepositoryUrl,
+    codeRepositoryFullName,
+    codeRepositoryPath,
+    codeRepositoryBranch,
+  }),
+});
 
 const StoredFigmaFile = z.object({
   figmaFileUrl: z.string().nullable(),
   figmaFileKey: z.string().nullable(),
 });
 
+const StoredCodeRepository = z.object({
+  codeRepositoryUrl: z.string().nullable(),
+  codeRepositoryFullName: z.string().nullable(),
+  codeRepositoryPath: z.string().nullable(),
+  codeRepositoryBranch: z.string().nullable(),
+});
+
 const StoredProject = StoredFigmaFile.extend({
+  ...StoredCodeRepository.shape,
   id: z.string(),
   spaceId: z.string(),
   name: z.string(),
   createdAt: z.date(),
   historyPurgedAt: z.date().nullable(),
   lastFigmaSurveyAt: z.coerce.date().nullable(),
-}).transform(withFigmaFile);
+}).transform(withTargets);
 
 const figmaFileColumns = {
   figmaFileUrl: project.figmaFileUrl,
   figmaFileKey: project.figmaFileKey,
+};
+
+const codeRepositoryColumns = {
+  codeRepositoryUrl: project.codeRepositoryUrl,
+  codeRepositoryFullName: project.codeRepositoryFullName,
+  codeRepositoryPath: project.codeRepositoryPath,
+  codeRepositoryBranch: project.codeRepositoryBranch,
 };
 
 export const postgresProjectUnitOfWork = ({
@@ -100,11 +154,12 @@ export const postgresProjectLister = (db: PostgresDatabase): ProjectLister => ({
         createdAt: project.createdAt,
         historyPurgedAt: project.historyPurgedAt,
         ...figmaFileColumns,
+        ...codeRepositoryColumns,
       })
       .from(project)
       .where(eq(project.spaceId, spaceId))
       .orderBy(asc(project.name));
-    return rows.map(withFigmaFile);
+    return rows.map(withTargets);
   },
 });
 
@@ -124,6 +179,7 @@ export const postgresProjectReader = (db: PostgresDatabase): ProjectReader => ({
         historyPurgedAt: project.historyPurgedAt,
         lastFigmaSurveyAt: sql<unknown>`(${lastFigmaSurvey})`,
         ...figmaFileColumns,
+        ...codeRepositoryColumns,
       })
       .from(project)
       .where(eq(project.id, projectId));
@@ -154,6 +210,42 @@ export const postgresFigmaFileUnitOfWork = ({
             await tx
               .update(project)
               .set({ figmaFileUrl: figmaFile?.url ?? null, figmaFileKey: figmaFile?.key ?? null })
+              .where(eq(project.id, projectId));
+          },
+        },
+        history: historyWriterOn(tx),
+      }),
+    ),
+});
+
+export const postgresCodeRepositoryUnitOfWork = ({
+  db,
+  historyWriterOn,
+}: {
+  readonly db: PostgresDatabase;
+  readonly historyWriterOn: (tx: PostgresTransaction) => HistoryWriter;
+}): CodeRepositoryUnitOfWork => ({
+  run: (work) =>
+    db.orm.transaction((tx) =>
+      work({
+        codeRepositories: {
+          lockedCodeRepositoryOf: async (projectId) => {
+            const [row] = await tx
+              .select(codeRepositoryColumns)
+              .from(project)
+              .where(eq(project.id, projectId))
+              .for("no key update");
+            return codeRepositoryOfRow(StoredCodeRepository.parse(row));
+          },
+          replace: async ({ projectId, codeRepository }) => {
+            await tx
+              .update(project)
+              .set({
+                codeRepositoryUrl: codeRepository?.url ?? null,
+                codeRepositoryFullName: codeRepository?.fullName ?? null,
+                codeRepositoryPath: codeRepository?.path ?? null,
+                codeRepositoryBranch: codeRepository?.branch ?? null,
+              })
               .where(eq(project.id, projectId));
           },
         },

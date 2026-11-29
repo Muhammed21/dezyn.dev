@@ -14,6 +14,7 @@ import type { ProjectUseCases } from "#modules/project/application/project-use-c
 import { registerListProjects } from "#modules/project/presentation/list-projects-tool.ts";
 import { projectEventsRoutes } from "#modules/project/presentation/project-events-routes.ts";
 import { projectRoutes, projectsRoutes } from "#modules/project/presentation/projects-routes.ts";
+import { registerSetProjectCodeRepository } from "#modules/project/presentation/set-project-code-repository-tool.ts";
 import { registerSetProjectFigmaFile } from "#modules/project/presentation/set-project-figma-file-tool.ts";
 import type { ProposalUseCases } from "#modules/proposal/application/proposal-use-cases.ts";
 import { registerDeleteTokens } from "#modules/proposal/presentation/delete-tokens-tool.ts";
@@ -180,6 +181,10 @@ export const createApp = ({
     setFigmaFile: projects.setFigmaFile,
     recordProjectCall: history.recordProjectCall,
   });
+  const registerCodeRepositoryTools = registerSetProjectCodeRepository({
+    setCodeRepository: projects.setCodeRepository,
+    recordProjectCall: history.recordProjectCall,
+  });
   const registerHistoryTools = registerReadHistory(history);
   const registerTokenTools = registerReadTokens({
     readTokens: tokens.readTokens,
@@ -224,6 +229,7 @@ export const createApp = ({
         registerSpaceTools(server, call);
         registerProjectTools(server, call);
         registerFigmaFileTools(server, call);
+        registerCodeRepositoryTools(server, call);
         registerHistoryTools(server, call);
         registerTokenTools(server, call);
         registerExportTools(server, call);

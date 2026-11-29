@@ -250,3 +250,46 @@ describe("fichier Figma d'un projet par l'app web, contre la vraie API (ADR 0059
       );
     }));
 });
+
+const CODE_REPOSITORY_TARGET = {
+  url: "https://github.com/acme/design-system/",
+  path: "tokens/tokens.json",
+  branch: "main",
+};
+
+describe("dépôt de code d'un projet par l'app web, contre la vraie API (ADR 0063 §1)", () => {
+  it("un membre renseigne puis retire le dépôt de code, que la lecture du projet rend", () =>
+    withIdentityApp(async (app, db) => {
+      const { projectId, projects } = await seedProjectOfAda(app, db);
+
+      const set = await projects.setCodeRepository({
+        projectId,
+        codeRepository: CODE_REPOSITORY_TARGET,
+      });
+      const read = await projects.readProject({ projectId });
+      const removed = await projects.setCodeRepository({ projectId, codeRepository: null });
+
+      const codeRepository = {
+        url: "https://github.com/acme/design-system",
+        fullName: "acme/design-system",
+        path: "tokens/tokens.json",
+        branch: "main",
+      };
+      expect(set).toEqual(ok(codeRepository));
+      expect(read).toEqual(ok(expect.objectContaining({ codeRepository })));
+      expect(removed).toEqual(ok(undefined));
+    }));
+
+  it("le projet d'un espace dont on n'est pas membre donne not_found", () =>
+    withIdentityApp(async (app, db) => {
+      const { projectId } = await seedProjectOfAda(app, db);
+      const grace = await signedIn(app, GRACE);
+
+      expect(
+        await grace.projects.setCodeRepository({
+          projectId,
+          codeRepository: CODE_REPOSITORY_TARGET,
+        }),
+      ).toEqual(err("not_found"));
+    }));
+});

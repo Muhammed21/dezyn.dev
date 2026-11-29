@@ -20,6 +20,7 @@ const HistoryEntryOutput = z.looseObject({
   action: openEnum([
     "project.created",
     "project.figma_file_changed",
+    "project.code_repository_changed",
     "token.created",
     "token.deleted",
     "modes.created",
@@ -33,6 +34,7 @@ const HistoryEntryOutput = z.looseObject({
     "mcp.open_proposal_batch",
     "mcp.close_proposal_batch",
     "mcp.set_project_figma_file",
+    "mcp.set_project_code_repository",
   ]),
   spaceId: Uuid,
   projectId: Uuid,

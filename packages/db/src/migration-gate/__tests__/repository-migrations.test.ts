@@ -61,6 +61,9 @@ const ELEVATED_PRIVILEGE_MIGRATIONS: Readonly<Record<string, readonly string[]>>
     `GRANT UPDATE ("figma_file_url", "figma_file_key") ON "project" TO app`,
   ],
   "0035_token_deletion.sql": [`GRANT DELETE ON "token", "token_figma_state" TO app`],
+  "0036_project_code_repository.sql": [
+    `GRANT UPDATE ("code_repository_url", "code_repository_full_name", "code_repository_path", "code_repository_branch") ON "project" TO app`,
+  ],
 };
 
 const NON_ADDITIVE_MIGRATIONS = [

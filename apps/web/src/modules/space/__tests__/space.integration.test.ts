@@ -100,6 +100,7 @@ describe("lecture d'un espace par l'app web, contre la vraie API (ADR 0044 §5)"
 
       expect(read).toEqual(ok(expect.objectContaining({ id: spaceId, role: "editor" })));
       expect(read.ok && read.value.allowedActions).toContain("proposal.review");
+      expect(read.ok && read.value.allowedActions).toContain("project.setCodeRepository");
       expect(read.ok && read.value.allowedActions).not.toContain("project.create");
     }));
 

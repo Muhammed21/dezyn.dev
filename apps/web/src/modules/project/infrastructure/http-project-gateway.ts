@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  CodeRepositoryOutput,
   CreatedProjectOutput,
   FigmaFileOutput,
   PlanRequiredProblem,
@@ -23,6 +24,8 @@ import {
 } from "../../../platform/http.ts";
 import type { ProjectGateway } from "../application/project-gateway.ts";
 import type {
+  CodeRepository,
+  CodeRepositoryFailure,
   FigmaFile,
   FigmaFileFailure,
   ProjectCreationFailure,
@@ -33,6 +36,23 @@ const SetFigmaFileOutput = z.looseObject({ figmaFile: FigmaFileOutput.nullable()
 
 const figmaFileOf = (figmaFile: FigmaFile | null): FigmaFile | undefined =>
   figmaFile === null ? undefined : { url: figmaFile.url, key: figmaFile.key };
+
+const SetCodeRepositoryOutput = z.looseObject({
+  codeRepository: CodeRepositoryOutput.nullable(),
+});
+
+const codeRepositoryOf = (codeRepository: CodeRepository | null): CodeRepository | undefined =>
+  codeRepository === null
+    ? undefined
+    : {
+        url: codeRepository.url,
+        fullName: codeRepository.fullName,
+        path: codeRepository.path,
+        branch: codeRepository.branch,
+      };
+
+const codeRepositoryRefusalOf = (response: Response): CodeRepositoryFailure =>
+  response.status === BAD_REQUEST ? "invalid_code_repository" : readingRefusalOf(response);
 
 const figmaFileRefusalOf = (response: Response): FigmaFileFailure =>
   response.status === BAD_REQUEST ? "invalid_figma_file" : readingRefusalOf(response);
@@ -111,14 +131,17 @@ export const createHttpProjectGateway = ({
       return body;
     }
     return ok(
-      body.value.projects.map(({ id, name, createdAt, historyPurgedAt, figmaFile }) => ({
-        id,
-        spaceId,
-        name,
-        createdAt: new Date(createdAt),
-        historyPurgedAt: dateOf(historyPurgedAt),
-        figmaFile: figmaFileOf(figmaFile),
-      })),
+      body.value.projects.map(
+        ({ id, name, createdAt, historyPurgedAt, figmaFile, codeRepository }) => ({
+          id,
+          spaceId,
+          name,
+          createdAt: new Date(createdAt),
+          historyPurgedAt: dateOf(historyPurgedAt),
+          figmaFile: figmaFileOf(figmaFile),
+          codeRepository: codeRepositoryOf(codeRepository),
+        }),
+      ),
     );
   },
   readProject: async ({ projectId }) => {
@@ -134,8 +157,16 @@ export const createHttpProjectGateway = ({
     if (!body.ok) {
       return body;
     }
-    const { id, spaceId, name, createdAt, historyPurgedAt, figmaFile, lastFigmaSurveyAt } =
-      body.value;
+    const {
+      id,
+      spaceId,
+      name,
+      createdAt,
+      historyPurgedAt,
+      figmaFile,
+      codeRepository,
+      lastFigmaSurveyAt,
+    } = body.value;
     return ok({
       id,
       spaceId,
@@ -143,6 +174,7 @@ export const createHttpProjectGateway = ({
       createdAt: new Date(createdAt),
       historyPurgedAt: dateOf(historyPurgedAt),
       figmaFile: figmaFileOf(figmaFile),
+      codeRepository: codeRepositoryOf(codeRepository),
       lastFigmaSurveyAt: dateOf(lastFigmaSurveyAt),
     });
   },
@@ -161,5 +193,21 @@ export const createHttpProjectGateway = ({
     }
     const body = await parseJson(response, SetFigmaFileOutput);
     return body.ok ? ok(figmaFileOf(body.value.figmaFile)) : body;
+  },
+  setCodeRepository: async ({ projectId, codeRepository }) => {
+    const sent = await send(fetch, `${apiUrl}/v1/projects/${projectId}/code-repository`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ codeRepository }),
+    });
+    if (!sent.ok) {
+      return sent;
+    }
+    const response = sent.value;
+    if (response.status !== OK) {
+      return err(codeRepositoryRefusalOf(response));
+    }
+    const body = await parseJson(response, SetCodeRepositoryOutput);
+    return body.ok ? ok(codeRepositoryOf(body.value.codeRepository)) : body;
   },
 });

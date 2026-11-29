@@ -131,6 +131,7 @@ describe("le contrat de sortie de l'historique reste ouvert (ADR 0023)", () => {
                     enum: [
                       "project.created",
                       "project.figma_file_changed",
+                      "project.code_repository_changed",
                       "token.created",
                       "token.deleted",
                       "modes.created",
@@ -144,6 +145,7 @@ describe("le contrat de sortie de l'historique reste ouvert (ADR 0023)", () => {
                       "mcp.open_proposal_batch",
                       "mcp.close_proposal_batch",
                       "mcp.set_project_figma_file",
+                      "mcp.set_project_code_repository",
                     ],
                   },
                   { type: "string" },

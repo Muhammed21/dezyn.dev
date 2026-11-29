@@ -14,7 +14,7 @@ export const registerListProjects =
       "list_projects",
       {
         description:
-          "Liste les projets d'un espace dont l'utilisateur est membre, triés par nom, avec leur id, leur date de création et leur fichier Figma (lien et clé, ou null). Les espaces viennent de list_spaces.",
+          "Liste les projets d'un espace dont l'utilisateur est membre, triés par nom, avec leur id, leur date de création, leur fichier Figma (lien et clé, ou null) et leur dépôt de code (lien, nom complet, chemin du fichier de tokens et branche de base, ou null). Les espaces viennent de list_spaces.",
         inputSchema: { spaceId: Uuid },
         outputSchema: ProjectsOutput,
       },

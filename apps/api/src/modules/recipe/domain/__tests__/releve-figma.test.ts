@@ -13,6 +13,7 @@ const makeProject = (
   id: "0b7c2f4e-5a61-4d3b-9e8f-1a2b3c4d5e6f",
   name: "Site vitrine",
   figmaFile: FIGMA_FILE,
+  codeRepository: null,
   ...overrides,
 });
 

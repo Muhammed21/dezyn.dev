@@ -58,6 +58,7 @@ describe("lire un espace (ADR 0017 §3)", () => {
           "member.leave",
           "member.manage",
           "project.setFigmaFile",
+          "project.setCodeRepository",
           "token.create",
           "token.delete",
           "token.declareFigmaState",

@@ -60,6 +60,7 @@ export const makeProjects = (): ProjectUseCases => ({
   readProject: () => Promise.resolve(err("not_found")),
   subscribeToProject: () => Promise.resolve(err("not_found")),
   setFigmaFile: () => Promise.resolve(err("not_found")),
+  setCodeRepository: () => Promise.resolve(err("not_found")),
 });
 
 export const makeHistory = (): HistoryUseCases => ({
