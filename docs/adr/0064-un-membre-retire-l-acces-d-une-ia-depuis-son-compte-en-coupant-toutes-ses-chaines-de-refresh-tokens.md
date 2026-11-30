@@ -169,7 +169,7 @@ Les chemins d'authentification relèvent du palier de revue `critical` (`REVIEW.
 
 ## Liens
 
-- [ADR 0060](0060-l-acces-mcp-vit-avec-la-chaine-de-refresh-tokens-separe-de-la-session-web.md) — l'accès MCP vit avec la chaîne de refresh tokens ; §4 amendé ici.
+- [ADR 0060](0060-l-acces-mcp-vit-avec-la-chaine-de-refresh-tokens-separe-de-la-session-web.md) — l'accès MCP vit avec la chaîne de refresh tokens ; §3 et §4 amendés ici.
 - [ADR 0018](0018-jetons-d-acces-jwt-lies-a-l-api-session-verifiee-en-base-a-chaque-appel.md) — la rotation, la durée absolue et l'enregistrement dynamique des clients.
 - [ADR 0044](0044-l-app-web-appelle-v1-avec-le-cookie-de-session-controle-par-l-origine-et-partage-les-contrats-de-l-api.md) — le cookie de session et le contrôle d'Origin des routes du compte.
 - [ADR 0019](0019-l-historique-est-en-ajout-seul-pour-l-app-la-purge-passe-par-un-role-dedie.md) — l'historique et la référence au client OAuth d'une entrée.
