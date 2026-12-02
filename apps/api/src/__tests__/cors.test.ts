@@ -65,6 +65,18 @@ describe("CORS de l'app web (ADR 0044 §3)", () => {
     },
   );
 
+  it("un préflight DELETE du retrait d'une IA depuis l'origine de WEB_URL est accepté (ADR 0064 §2)", async () => {
+    const app = makeApp({ webUrl: `${WEB_ORIGIN}/` }).app;
+
+    const response = await app.request(`${API}/v1/account/authorized-ais/client-claude`, {
+      method: "OPTIONS",
+      headers: { origin: WEB_ORIGIN, "access-control-request-method": "DELETE" },
+    });
+
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-methods")?.split(",")).toContain("DELETE");
+  });
+
   it("une lecture par cookie depuis l'origine de WEB_URL porte les en-têtes CORS", async () => {
     const app = connectedApp();
 

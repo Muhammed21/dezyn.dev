@@ -21,4 +21,6 @@ export const identityUseCases = ({ gateway }: { readonly gateway: IdentityGatewa
   currentSession: () => gateway.currentSession(),
   accountDeletion: () => gateway.accountDeletion(),
   deleteAccount: (password: string) => gateway.deleteAccount(password),
+  authorizedAis: () => gateway.authorizedAis(),
+  withdrawAuthorizedAi: (clientId: string) => gateway.withdrawAuthorizedAi(clientId),
 });

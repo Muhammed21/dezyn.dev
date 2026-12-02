@@ -49,6 +49,7 @@ export {
   AccountDeletionOutput,
   WrongPasswordProblem,
 } from "./account/account-deletion.ts";
+export { AuthorizedAiOutput, AuthorizedAisOutput } from "./account/authorized-ais.ts";
 export {
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_REPLAYED_HEADER,
