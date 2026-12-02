@@ -208,6 +208,13 @@ export const makeBrowser = (app: App, ip: string) => {
   };
   return {
     get: async (path: string) => follow(await send(path)),
+    callApi: (
+      path: string,
+      {
+        method = "GET",
+        origin = WEB_URL,
+      }: { readonly method?: string; readonly origin?: string } = {},
+    ) => send(path, { method }, origin),
     postJson: async (path: string, body: unknown) =>
       send(path, {
         method: "POST",
@@ -393,11 +400,10 @@ export const obtainAccessToken = async (
 
 type Browser = ReturnType<typeof makeBrowser>;
 
-export const authorizeAnotherAi = async (
+export const authorizeAgain = async (
   app: App,
-  { browser, clientName }: { readonly browser: Browser; readonly clientName: string },
+  { browser, clientId }: { readonly browser: Browser; readonly clientId: string },
 ) => {
-  const clientId = await registerClient(app, { ip: makeClientIp(), clientName });
   const pkce = makePkce();
   const consentPage = await browser.get(authorizePath({ clientId, challenge: pkce.challenge }));
   const backToClient = await browser.postForm("/consent", {
@@ -412,6 +418,21 @@ export const authorizeAnotherAi = async (
   });
   const { access_token: accessToken, refresh_token: refreshToken } = await token.json();
   return { clientId, accessToken: String(accessToken), refreshToken: String(refreshToken) };
+};
+
+export const authorizeAnotherAi = async (
+  app: App,
+  { browser, clientName }: { readonly browser: Browser; readonly clientName: string },
+) =>
+  authorizeAgain(app, {
+    browser,
+    clientId: await registerClient(app, { ip: makeClientIp(), clientName }),
+  });
+
+export const signIn = async (app: App, user: User = ADA): Promise<Browser> => {
+  const browser = makeBrowser(app, makeClientIp());
+  await browser.postJson("/auth/sign-in/email", { email: user.email, password: user.password });
+  return browser;
 };
 
 export const refreshTokens = (

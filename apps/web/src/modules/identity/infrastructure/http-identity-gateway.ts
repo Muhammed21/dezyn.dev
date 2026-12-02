@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { AccountDeletionOutput, LastOwnerProblem, WrongPasswordProblem } from "@repo/contracts";
+import {
+  AccountDeletionOutput,
+  AuthorizedAisOutput,
+  LastOwnerProblem,
+  WrongPasswordProblem,
+} from "@repo/contracts";
 import { err, ok, type Result } from "@repo/result";
 
 import {
@@ -23,6 +28,7 @@ import type {
   AccountDeletionFailure,
   DeleteAccountFailure,
 } from "../domain/account.ts";
+import type { AuthorizedAi } from "../domain/authorized-ai.ts";
 import type { Session } from "../domain/session.ts";
 
 const AuthUser = z.object({ id: z.string(), email: z.string() });
@@ -53,7 +59,7 @@ const signUpRefusalOf = async (response: Response): Promise<SignUpFailure> => {
   return failureOf(response);
 };
 
-const deletionFailureOf = (response: Response): AccountDeletionFailure =>
+const accountFailureOf = (response: Response): AccountDeletionFailure =>
   response.status === UNAUTHORIZED ? "unauthenticated" : failureOf(response);
 
 const accountDeletionOf = ({
@@ -68,6 +74,17 @@ const accountDeletionOf = ({
   lastOwnerSpaces: lastOwnerSpaces.map(({ id, name }) => ({ id, name })),
 });
 
+const authorizedAisOf = ({
+  authorizedAis,
+}: z.infer<typeof AuthorizedAisOutput>): readonly AuthorizedAi[] =>
+  authorizedAis.map(({ clientId, name, redirectHost, authorizedAt, lastActivityAt }) => ({
+    clientId,
+    name: name ?? undefined,
+    redirectHost: redirectHost ?? undefined,
+    authorizedAt: new Date(authorizedAt),
+    lastActivityAt: lastActivityAt === null ? undefined : new Date(lastActivityAt),
+  }));
+
 const LastOwnerSpaces = LastOwnerProblem.extend({
   spaces: z.array(z.object({ id: z.string(), name: z.string() })),
 });
@@ -81,7 +98,7 @@ const deleteRefusalOf = async (response: Response): Promise<DeleteAccountFailure
     return { kind: problem.ok ? "wrong_password" : problem.error };
   }
   if (response.status !== CONFLICT) {
-    return { kind: deletionFailureOf(response) };
+    return { kind: accountFailureOf(response) };
   }
   const problem = await parseJson(response, LastOwnerSpaces);
   return problem.ok
@@ -168,7 +185,7 @@ export const createHttpIdentityGateway = ({
     }
     const response = sent.value;
     if (!response.ok) {
-      return err(deletionFailureOf(response));
+      return err(accountFailureOf(response));
     }
     const body = await parseJson(response, AccountDeletionOutput);
     return body.ok ? ok(accountDeletionOf(body.value)) : body;
@@ -184,5 +201,29 @@ export const createHttpIdentityGateway = ({
     }
     const response = sent.value;
     return response.status === NO_CONTENT ? ok(undefined) : err(await deleteRefusalOf(response));
+  },
+  authorizedAis: async () => {
+    const sent = await send(fetch, `${apiUrl}/v1/account/authorized-ais`, { method: "GET" });
+    if (!sent.ok) {
+      return sent;
+    }
+    const response = sent.value;
+    if (!response.ok) {
+      return err(accountFailureOf(response));
+    }
+    const body = await parseJson(response, AuthorizedAisOutput);
+    return body.ok ? ok(authorizedAisOf(body.value)) : body;
+  },
+  withdrawAuthorizedAi: async (clientId) => {
+    const sent = await send(
+      fetch,
+      `${apiUrl}/v1/account/authorized-ais/${encodeURIComponent(clientId)}`,
+      { method: "DELETE" },
+    );
+    if (!sent.ok) {
+      return sent;
+    }
+    const response = sent.value;
+    return response.status === NO_CONTENT ? ok(undefined) : err(accountFailureOf(response));
   },
 });

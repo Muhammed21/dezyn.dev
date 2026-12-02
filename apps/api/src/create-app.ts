@@ -5,6 +5,7 @@ import type { HistoryUseCases } from "#modules/history/application/history-use-c
 import { historyRoutes } from "#modules/history/presentation/history-routes.ts";
 import { registerReadHistory } from "#modules/history/presentation/read-history-tool.ts";
 import type { Auth } from "#modules/identity/application/auth.ts";
+import type { AuthorizedAiUseCases } from "#modules/identity/application/authorized-ais.ts";
 import type { AccountUseCases } from "#modules/identity/application/delete-account.ts";
 import { accountRoutes } from "#modules/identity/presentation/account-routes.ts";
 import { authPages } from "#modules/identity/presentation/auth-pages.ts";
@@ -128,7 +129,7 @@ export const createApp = ({
   readonly db: Database;
   readonly auth: Auth;
   readonly log: LogSink;
-  readonly account: AccountUseCases;
+  readonly account: AccountUseCases & AuthorizedAiUseCases;
   readonly spaces: SpaceUseCases;
   readonly subscriptions: SubscriptionUseCases;
   readonly projects: ProjectUseCases;

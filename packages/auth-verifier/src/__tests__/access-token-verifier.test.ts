@@ -42,6 +42,7 @@ const signToken = ({
   issuer = ISSUER,
   audience = AUDIENCE,
   expiresIn = "15m",
+  issued = true,
 }: {
   key: SigningKey;
   claims?: Record<string, unknown>;
@@ -49,8 +50,9 @@ const signToken = ({
   issuer?: string;
   audience?: string;
   expiresIn?: string;
-}) =>
-  new SignJWT({
+  issued?: boolean;
+}) => {
+  const jwt = new SignJWT({
     sub: "user-1",
     sid: "sid-1",
     azp: "client-1",
@@ -60,9 +62,9 @@ const signToken = ({
     .setProtectedHeader({ alg: key.alg, kid: key.kid, typ })
     .setIssuer(issuer)
     .setAudience(audience)
-    .setIssuedAt()
-    .setExpirationTime(expiresIn)
-    .sign(key.privateKey);
+    .setExpirationTime(expiresIn);
+  return (issued ? jwt.setIssuedAt() : jwt).sign(key.privateKey);
+};
 
 const ALL_ACTIVE: ActiveGrants = { isActive: async () => true };
 
@@ -151,6 +153,7 @@ describe("vérification d'un jeton d'accès (ADR 0018 §1)", () => {
     ["un sid qui n'est pas une chaîne", { claims: { sid: 42 } }],
     ["un sub absent", { claims: { sub: undefined } }],
     ["un jeton sans client (azp)", { claims: { azp: undefined } }],
+    ["un jeton sans date d'émission (iat)", { issued: false }],
   ])("refuse %s", async (_case, variant) => {
     const key = await makeKey("k1");
     const verifier = makeVerifier({ server: makeJwksServer([key]) });
@@ -246,7 +249,14 @@ describe("session et consentement du jeton (ADR 0018 §2)", () => {
     });
 
     expect(await verifier.verify(await signToken({ key }))).toMatchObject({ ok: true });
-    expect(checked).toEqual([{ sid: "sid-1", userId: "user-1", clientId: "client-1" }]);
+    expect(checked).toEqual([
+      {
+        sid: "sid-1",
+        userId: "user-1",
+        clientId: "client-1",
+        issuedAt: new Date("2026-10-12T12:00:00.000Z"),
+      },
+    ]);
   });
 
   it("refuse un jeton dont la session n'est plus active", async () => {

@@ -7,6 +7,7 @@ import { validate } from "#platform/validate.ts";
 import { AccountDeletionInput } from "@repo/contracts";
 
 import type { Auth, PasswordRefusal } from "../application/auth.ts";
+import type { AuthorizedAi, AuthorizedAiUseCases } from "../application/authorized-ais.ts";
 import type { AccountDeletionRefusal, AccountUseCases } from "../application/delete-account.ts";
 
 const sessionOnly = createMiddleware<MemberEnv>(async (c, next) => {
@@ -37,11 +38,19 @@ const refusalProblem = (refusal: AccountDeletionRefusal): Problem =>
       }
     : PASSWORD_REFUSALS[refusal.kind];
 
+const authorizedAiOutput = ({ authorizedAt, lastActivityAt, ...ai }: AuthorizedAi) => ({
+  ...ai,
+  authorizedAt: authorizedAt.toISOString(),
+  lastActivityAt: lastActivityAt?.toISOString() ?? null,
+});
+
 export const accountRoutes = ({
   accountDeletionOf,
   deleteAccount,
   verifyPassword,
-}: AccountUseCases & Pick<Auth, "verifyPassword">) =>
+  authorizedAisOf,
+  withdrawAuthorizedAi,
+}: AccountUseCases & AuthorizedAiUseCases & Pick<Auth, "verifyPassword">) =>
   new Hono<MemberEnv>()
     .use(sessionOnly)
     .get("/deletion", async (c) => {
@@ -61,4 +70,15 @@ export const accountRoutes = ({
         checkPassword: () => verifyPassword({ headers: c.req.raw.headers, password }),
       });
       return deleted.ok ? c.body(null, 204) : problemResponse(c, refusalProblem(deleted.error));
+    })
+    .get("/authorized-ais", async (c) => {
+      const authorizedAis = await authorizedAisOf(c.get("identity").userId);
+      return c.json({ authorizedAis: authorizedAis.map(authorizedAiOutput) });
+    })
+    .delete("/authorized-ais/:clientId", async (c) => {
+      await withdrawAuthorizedAi({
+        userId: c.get("identity").userId,
+        clientId: c.req.param("clientId"),
+      });
+      return c.body(null, 204);
     });

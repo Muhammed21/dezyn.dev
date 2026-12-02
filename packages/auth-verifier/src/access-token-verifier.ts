@@ -10,6 +10,7 @@ export type Grant = {
   readonly sid: string;
   readonly userId: string;
   readonly clientId: string;
+  readonly issuedAt: Date;
 };
 
 export interface ActiveGrants {
@@ -29,6 +30,7 @@ const AccessTokenClaims = z.object({
   sub: z.string(),
   sid: z.string(),
   azp: z.string(),
+  iat: z.number(),
   scope: z.string().optional(),
 });
 
@@ -72,7 +74,12 @@ export const createAccessTokenVerifier = ({
 
   const signedIdentity = async (
     token: string,
-  ): Promise<Result<AccessTokenIdentity, "invalid_token" | "unavailable">> => {
+  ): Promise<
+    Result<
+      { readonly identity: AccessTokenIdentity; readonly issuedAt: Date },
+      "invalid_token" | "unavailable"
+    >
+  > => {
     try {
       const { payload } = await jwtVerify(token, keySet, {
         issuer,
@@ -81,19 +88,28 @@ export const createAccessTokenVerifier = ({
         algorithms: ["EdDSA"],
       });
       const claims = AccessTokenClaims.safeParse(payload);
-      return claims.success ? ok(identityOf(claims.data)) : err("invalid_token");
+      return claims.success
+        ? ok({
+            identity: identityOf(claims.data),
+            issuedAt: new Date(claims.data.iat * 1000),
+          })
+        : err("invalid_token");
     } catch (error) {
       return err(refusesToken(error) ? "invalid_token" : "unavailable");
     }
   };
 
   const grantOf = async ({
-    sid,
-    userId,
-    clientId,
-  }: AccessTokenIdentity): Promise<"active" | "revoked" | "unavailable"> => {
+    identity: { sid, userId, clientId },
+    issuedAt,
+  }: {
+    readonly identity: AccessTokenIdentity;
+    readonly issuedAt: Date;
+  }): Promise<"active" | "revoked" | "unavailable"> => {
     try {
-      return (await activeGrants.isActive({ sid, userId, clientId })) ? "active" : "revoked";
+      return (await activeGrants.isActive({ sid, userId, clientId, issuedAt }))
+        ? "active"
+        : "revoked";
     } catch {
       return "unavailable";
     }
@@ -106,7 +122,7 @@ export const createAccessTokenVerifier = ({
         return signed;
       }
       const grant = await grantOf(signed.value);
-      return grant === "active" ? signed : err(grant);
+      return grant === "active" ? ok(signed.value.identity) : err(grant);
     },
   };
 };

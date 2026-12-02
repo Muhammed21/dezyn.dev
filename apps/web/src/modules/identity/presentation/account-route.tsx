@@ -11,6 +11,11 @@ import type {
   PaidSpace,
   SpaceRef,
 } from "../domain/account.ts";
+import {
+  AuthorizedAisSection,
+  type ReadAuthorizedAis,
+  type WithdrawAuthorizedAi,
+} from "./authorized-ais-section.tsx";
 
 type ReadDeletion = () => Promise<Result<AccountDeletion, AccountDeletionFailure>>;
 type DeleteAccount = (password: string) => Promise<Result<undefined, DeleteAccountFailure>>;
@@ -115,7 +120,7 @@ const Confirmation = ({
   );
 };
 
-const Account = ({
+const AccountDeletionSection = ({
   accountDeletion,
   deleteAccount,
 }: {
@@ -134,35 +139,51 @@ const Account = ({
     );
   }
   const { paidSpaces, lastOwnerSpaces } = data.value;
-  return (
-    <main>
-      <h1>Supprimer mon compte</h1>
-      <p>
-        Vos actions restent dans l'historique des projets, sous un membre supprimé, sans votre nom.
-      </p>
-      {lastOwnerSpaces.length > 0 ? (
-        <>
-          <p>{LAST_OWNER}</p>
-          <SpacesToHandOver spaces={lastOwnerSpaces} />
-        </>
-      ) : (
-        <Confirmation paidSpaces={paidSpaces} deleteAccount={deleteAccount} />
-      )}
-    </main>
+  return lastOwnerSpaces.length > 0 ? (
+    <>
+      <p>{LAST_OWNER}</p>
+      <SpacesToHandOver spaces={lastOwnerSpaces} />
+    </>
+  ) : (
+    <Confirmation paidSpaces={paidSpaces} deleteAccount={deleteAccount} />
   );
 };
 
-export const accountRoute = ({
-  parent,
-  accountDeletion,
-  deleteAccount,
-}: {
-  readonly parent: AnyRootRoute;
+type AccountProps = {
   readonly accountDeletion: ReadDeletion;
   readonly deleteAccount: DeleteAccount;
-}) =>
+  readonly authorizedAis: ReadAuthorizedAis;
+  readonly withdrawAuthorizedAi: WithdrawAuthorizedAi;
+};
+
+const Account = ({
+  accountDeletion,
+  deleteAccount,
+  authorizedAis,
+  withdrawAuthorizedAi,
+}: AccountProps) => (
+  <main>
+    <h1>Mon compte</h1>
+    <AuthorizedAisSection
+      authorizedAis={authorizedAis}
+      withdrawAuthorizedAi={withdrawAuthorizedAi}
+    />
+    <section aria-labelledby="supprimer-compte">
+      <h2 id="supprimer-compte">Supprimer mon compte</h2>
+      <p>
+        Vos actions restent dans l'historique des projets, sous un membre supprimé, sans votre nom.
+      </p>
+      <AccountDeletionSection accountDeletion={accountDeletion} deleteAccount={deleteAccount} />
+    </section>
+  </main>
+);
+
+export const accountRoute = ({
+  parent,
+  ...props
+}: AccountProps & { readonly parent: AnyRootRoute }) =>
   createRoute({
     getParentRoute: () => parent,
     path: "/compte",
-    component: () => <Account accountDeletion={accountDeletion} deleteAccount={deleteAccount} />,
+    component: () => <Account {...props} />,
   });
