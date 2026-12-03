@@ -9,3 +9,6 @@ auditConfig:
     # picomatch (ReDoS, aucun correctif publié) n'arrive en prod que par better-auth -> vitest -> vite,
     # du code de test jamais exécuté par les Workers. À retirer dès qu'une version corrigée existe.
     - GHSA-fc5q-39xc-vjpf
+overrides:
+  # GHSA-37g9-w4hg-h9qr : @vitest/browser (tiré en prod par better-auth -> vitest) reste sur ws 8.21.
+  "ws@>=8.0.0 <8.23.0": "^8.23.0"
