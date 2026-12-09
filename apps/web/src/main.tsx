@@ -128,6 +128,8 @@ const appRouter = ({
         parent: root,
         accountDeletion: identity.accountDeletion,
         deleteAccount: identity.deleteAccount,
+        authorizedAis: identity.authorizedAis,
+        withdrawAuthorizedAi: identity.withdrawAuthorizedAi,
       }),
       spaceProjectsRoute({
         parent: root,

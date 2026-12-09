@@ -1,6 +1,7 @@
 import { createApp } from "#create-app";
 import type { HistoryUseCases } from "#modules/history/application/history-use-cases.ts";
 import type { Auth } from "#modules/identity/application/auth.ts";
+import type { AuthorizedAiUseCases } from "#modules/identity/application/authorized-ais.ts";
 import type { AccountUseCases } from "#modules/identity/application/delete-account.ts";
 import type { ProjectUseCases } from "#modules/project/application/project-use-cases.ts";
 import type { ProposalUseCases } from "#modules/proposal/application/proposal-use-cases.ts";
@@ -100,9 +101,11 @@ export const makeRecipes = (): RecipeUseCases => ({
   instructionsOf: () => Promise.resolve(err("not_found")),
 });
 
-export const makeAccount = (): AccountUseCases => ({
+export const makeAccount = (): AccountUseCases & AuthorizedAiUseCases => ({
   accountDeletionOf: () => Promise.resolve({ paidSpaces: [], lastOwnerSpaces: [] }),
   deleteAccount: () => Promise.resolve(ok(undefined)),
+  authorizedAisOf: () => Promise.resolve([]),
+  withdrawAuthorizedAi: () => Promise.resolve(),
 });
 
 export const makeIdempotent =
@@ -121,7 +124,7 @@ export const makeApp = ({
   readonly db?: Database;
   readonly auth?: Auth;
   readonly webUrl?: string;
-  readonly account?: AccountUseCases;
+  readonly account?: AccountUseCases & AuthorizedAiUseCases;
   readonly serverTiming?: boolean;
 } = {}) => {
   const records: LogRecord[] = [];

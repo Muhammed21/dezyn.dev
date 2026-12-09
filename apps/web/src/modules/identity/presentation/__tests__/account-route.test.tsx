@@ -17,10 +17,13 @@ import type {
   DeleteAccountFailure,
   PaidSpace,
 } from "../../domain/account.ts";
+import type { AuthorizedAi, AuthorizedAiFailure } from "../../domain/authorized-ai.ts";
 import { accountRoute } from "../account-route.tsx";
 
 type ReadDeletion = () => Promise<Result<AccountDeletion, AccountDeletionFailure>>;
 type DeleteAccount = (password: string) => Promise<Result<undefined, DeleteAccountFailure>>;
+type ReadAuthorizedAis = () => Promise<Result<readonly AuthorizedAi[], AuthorizedAiFailure>>;
+type WithdrawAuthorizedAi = (clientId: string) => Promise<Result<undefined, AuthorizedAiFailure>>;
 
 const STUDIO = { id: "4f2a9c1e-7b3d-4e8a-9f10-2c5d6e7f8a9b", name: "Studio Ada" };
 
@@ -43,13 +46,24 @@ const reading =
 
 const deleted: DeleteAccount = () => Promise.resolve(ok(undefined));
 
+const listing =
+  (authorizedAis: readonly AuthorizedAi[]): ReadAuthorizedAis =>
+  () =>
+    Promise.resolve(ok(authorizedAis));
+
+const withdrawn: WithdrawAuthorizedAi = () => Promise.resolve(ok(undefined));
+
 const renderAccount = ({
   accountDeletion = reading(makeDeletion()),
   deleteAccount = deleted,
+  authorizedAis = listing([]),
+  withdrawAuthorizedAi = withdrawn,
   queryClient = new QueryClient(),
 }: {
   readonly accountDeletion?: ReadDeletion;
   readonly deleteAccount?: DeleteAccount;
+  readonly authorizedAis?: ReadAuthorizedAis;
+  readonly withdrawAuthorizedAi?: WithdrawAuthorizedAi;
   readonly queryClient?: QueryClient;
 } = {}) => {
   const root = createRootRoute();
@@ -67,7 +81,13 @@ const renderAccount = ({
   });
   const router = createRouter({
     routeTree: root.addChildren([
-      accountRoute({ parent: root, accountDeletion, deleteAccount }),
+      accountRoute({
+        parent: root,
+        accountDeletion,
+        deleteAccount,
+        authorizedAis,
+        withdrawAuthorizedAi,
+      }),
       signIn,
       members,
     ]),
@@ -315,4 +335,236 @@ describe("suppression du compte depuis l'app (ADR 0015, ADR 0050 §3)", () => {
       expect(confirmButton(screen).query()).toBeNull();
     },
   );
+});
+
+const CLAUDE: AuthorizedAi = {
+  clientId: "client-claude",
+  name: "Claude Code",
+  redirectHost: "localhost:33418",
+  authorizedAt: new Date("2026-11-02T12:00:00.000Z"),
+  lastActivityAt: new Date("2026-11-29T12:00:00.000Z"),
+};
+
+const makeAuthorizedAi = (overrides: Partial<AuthorizedAi> = {}): AuthorizedAi => ({
+  ...CLAUDE,
+  ...overrides,
+});
+
+const CHATGPT = makeAuthorizedAi({
+  clientId: "client-chatgpt",
+  name: "ChatGPT",
+  redirectHost: "chatgpt.com",
+});
+
+const authorizedAiList = (screen: Awaited<ReturnType<typeof renderAccount>>) =>
+  screen.getByRole("list", { name: "IA autorisées" });
+
+const withdrawButton = (screen: Awaited<ReturnType<typeof renderAccount>>, name: string) =>
+  screen.getByRole("button", { name: `Retirer l'accès de ${name}` });
+
+const confirmWithdrawal = (screen: Awaited<ReturnType<typeof renderAccount>>) =>
+  screen.getByRole("button", { name: "Confirmer le retrait" });
+
+const NO_AI = "Aucune IA n'a accès à votre compte.";
+
+describe("IA autorisées dans la page compte (ADR 0064 §3)", () => {
+  it("nomme chaque IA, l'hôte de sa redirection, sa date d'autorisation et sa dernière activité", async () => {
+    const screen = await renderAccount({ authorizedAis: listing([CLAUDE]) });
+
+    const item = authorizedAiList(screen).getByRole("listitem").nth(0);
+    await expect.element(item).toHaveTextContent("Claude Code");
+    await expect.element(item).toHaveTextContent("localhost:33418");
+    await expect.element(item).toHaveTextContent("Autorisée le 2 novembre 2026");
+    await expect.element(item).toHaveTextContent("Dernière activité le 29 novembre 2026");
+  });
+
+  it("dit qu'une IA dont aucune chaîne n'est active n'a aucune activité", async () => {
+    const screen = await renderAccount({
+      authorizedAis: listing([makeAuthorizedAi({ lastActivityAt: undefined })]),
+    });
+
+    await expect
+      .element(authorizedAiList(screen).getByRole("listitem").nth(0))
+      .toHaveTextContent("Aucune activité");
+  });
+
+  it("nomme une IA sans nom et sans hôte de redirection sans rien inventer", async () => {
+    const screen = await renderAccount({
+      authorizedAis: listing([makeAuthorizedAi({ name: undefined, redirectHost: undefined })]),
+    });
+
+    const item = authorizedAiList(screen).getByRole("listitem").nth(0);
+    await expect.element(item).toHaveTextContent("IA sans nom");
+    await expect.element(item).not.toHaveTextContent("localhost");
+    await expect.element(withdrawButton(screen, "IA sans nom")).toBeVisible();
+  });
+
+  it("rend le nom choisi par l'IA comme un texte, jamais comme du HTML", async () => {
+    const hostile = '<img src=x onerror="window.pwned=true">';
+    const screen = await renderAccount({
+      authorizedAis: listing([makeAuthorizedAi({ name: hostile })]),
+    });
+
+    const item = authorizedAiList(screen).getByRole("listitem").nth(0);
+    await expect.element(item).toHaveTextContent(hostile);
+    expect(item.element().querySelector("img")).toBeNull();
+  });
+
+  it("dit clairement qu'aucune IA n'a accès au compte", async () => {
+    const screen = await renderAccount({ authorizedAis: listing([]) });
+
+    await expect.element(screen.getByText(NO_AI)).toBeVisible();
+    expect(authorizedAiList(screen).query()).toBeNull();
+  });
+
+  it.each(["unavailable", "invalid_response"] as const)(
+    "annonce que la liste est indisponible sur %s, sans masquer la suppression du compte",
+    async (failure) => {
+      const screen = await renderAccount({
+        authorizedAis: () => Promise.resolve(err(failure)),
+      });
+
+      await expect
+        .element(screen.getByRole("alert"))
+        .toHaveTextContent("La liste des IA autorisées est indisponible pour le moment.");
+      await expect.element(confirmButton(screen)).toBeVisible();
+    },
+  );
+
+  it("renvoie vers la connexion quand la liste trouve la session expirée", async () => {
+    const screen = await renderAccount({
+      authorizedAis: () => Promise.resolve(err("unauthenticated")),
+    });
+
+    await expect.element(screen.getByText("Page de connexion")).toBeVisible();
+  });
+});
+
+describe("retrait de l'accès d'une IA depuis la page compte (ADR 0064 §1 et §7)", () => {
+  it("demande une confirmation dans la page avant de retirer quoi que ce soit", async () => {
+    const asked: string[] = [];
+    const screen = await renderAccount({
+      authorizedAis: listing([CLAUDE]),
+      withdrawAuthorizedAi: (clientId) => {
+        asked.push(clientId);
+        return Promise.resolve(ok(undefined));
+      },
+    });
+
+    await withdrawButton(screen, "Claude Code").click();
+
+    await expect
+      .element(
+        screen.getByText("Retirer l'accès de « Claude Code » ?", {
+          exact: false,
+        }),
+      )
+      .toBeVisible();
+    await expect.element(confirmWithdrawal(screen)).toBeVisible();
+    expect(asked).toEqual([]);
+  });
+
+  it("retire l'IA confirmée, puis sa ligne disparaît et les autres restent", async () => {
+    const asked: string[] = [];
+    const remaining = { ais: [CLAUDE, CHATGPT] };
+    const screen = await renderAccount({
+      authorizedAis: () => Promise.resolve(ok(remaining.ais)),
+      withdrawAuthorizedAi: (clientId) => {
+        asked.push(clientId);
+        remaining.ais = remaining.ais.filter((ai) => ai.clientId !== clientId);
+        return Promise.resolve(ok(undefined));
+      },
+    });
+
+    await withdrawButton(screen, "Claude Code").click();
+    await confirmWithdrawal(screen).click();
+
+    await expect.element(withdrawButton(screen, "Claude Code")).not.toBeInTheDocument();
+    await expect.element(withdrawButton(screen, "ChatGPT")).toBeVisible();
+    expect(asked).toEqual(["client-claude"]);
+  });
+
+  it("la ligne retirée disparaît sans relire la liste", async () => {
+    const screen = await renderAccount({
+      authorizedAis: listing([CLAUDE, CHATGPT]),
+    });
+
+    await withdrawButton(screen, "Claude Code").click();
+    await confirmWithdrawal(screen).click();
+
+    await expect.element(withdrawButton(screen, "Claude Code")).not.toBeInTheDocument();
+    await expect.element(withdrawButton(screen, "ChatGPT")).toBeVisible();
+  });
+
+  it("le dernier retrait laisse la page dire qu'aucune IA n'a accès au compte", async () => {
+    const screen = await renderAccount({ authorizedAis: listing([CLAUDE]) });
+
+    await withdrawButton(screen, "Claude Code").click();
+    await confirmWithdrawal(screen).click();
+
+    await expect.element(screen.getByText(NO_AI)).toBeVisible();
+  });
+
+  it("annuler la confirmation ne retire rien et garde la ligne", async () => {
+    const asked: string[] = [];
+    const screen = await renderAccount({
+      authorizedAis: listing([CLAUDE]),
+      withdrawAuthorizedAi: (clientId) => {
+        asked.push(clientId);
+        return Promise.resolve(ok(undefined));
+      },
+    });
+
+    await withdrawButton(screen, "Claude Code").click();
+    await screen.getByRole("button", { name: "Annuler" }).click();
+
+    await expect.element(withdrawButton(screen, "Claude Code")).toBeVisible();
+    expect(confirmWithdrawal(screen).query()).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it("désactive la confirmation pendant le retrait", async () => {
+    const screen = await renderAccount({
+      authorizedAis: listing([CLAUDE]),
+      withdrawAuthorizedAi: () => new Promise(() => {}),
+    });
+
+    await withdrawButton(screen, "Claude Code").click();
+    await confirmWithdrawal(screen).click();
+
+    await expect.element(confirmWithdrawal(screen)).toBeDisabled();
+  });
+
+  it.each(["unavailable", "invalid_response"] as const)(
+    "sur %s, annonce que le retrait a échoué et garde la ligne",
+    async (failure) => {
+      const screen = await renderAccount({
+        authorizedAis: listing([CLAUDE]),
+        withdrawAuthorizedAi: () => Promise.resolve(err(failure)),
+      });
+
+      await withdrawButton(screen, "Claude Code").click();
+      await confirmWithdrawal(screen).click();
+
+      await expect
+        .element(screen.getByRole("alert"))
+        .toHaveTextContent("Le retrait de l'accès est indisponible pour le moment.");
+      await expect.element(confirmWithdrawal(screen)).toBeEnabled();
+      await expect
+        .element(authorizedAiList(screen).getByRole("listitem").nth(0))
+        .toHaveTextContent("Claude Code");
+    },
+  );
+
+  it("renvoie vers la connexion quand le retrait trouve la session expirée", async () => {
+    const screen = await renderAccount({
+      authorizedAis: listing([CLAUDE]),
+      withdrawAuthorizedAi: () => Promise.resolve(err("unauthenticated")),
+    });
+
+    await withdrawButton(screen, "Claude Code").click();
+    await confirmWithdrawal(screen).click();
+
+    await expect.element(screen.getByText("Page de connexion")).toBeVisible();
+  });
 });

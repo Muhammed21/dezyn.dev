@@ -410,3 +410,102 @@ describe("suppression du compte depuis l'app web (ADR 0015)", () => {
     expect(await unreachable().deleteAccount(PASSWORD)).toEqual(err({ kind: "unavailable" }));
   });
 });
+
+const makeAuthorizedAiOutput = (overrides: Readonly<Record<string, unknown>> = {}) => ({
+  clientId: "client-claude",
+  name: "Claude Code",
+  redirectHost: "localhost:33418",
+  authorizedAt: "2026-11-02T09:30:00.000Z",
+  lastActivityAt: "2026-11-29T18:05:00.000Z",
+  ...overrides,
+});
+
+describe("IA autorisées du compte, lues depuis l'app web (ADR 0064 §3)", () => {
+  it("lit chaque IA, avec son nom, l'hôte de sa redirection et ses dates", async () => {
+    const { identity, calls } = answering(json({ authorizedAis: [makeAuthorizedAiOutput()] }));
+
+    expect(await identity.authorizedAis()).toEqual(
+      ok([
+        {
+          clientId: "client-claude",
+          name: "Claude Code",
+          redirectHost: "localhost:33418",
+          authorizedAt: new Date("2026-11-02T09:30:00.000Z"),
+          lastActivityAt: new Date("2026-11-29T18:05:00.000Z"),
+        },
+      ]),
+    );
+    expect(calls).toEqual([
+      {
+        url: `${API_URL}/v1/account/authorized-ais`,
+        init: { method: "GET", credentials: "include" },
+      },
+    ]);
+  });
+
+  it("lit une IA sans nom, sans hôte et sans activité", async () => {
+    const { identity } = answering(
+      json({
+        authorizedAis: [
+          makeAuthorizedAiOutput({
+            name: null,
+            redirectHost: null,
+            lastActivityAt: null,
+          }),
+        ],
+      }),
+    );
+
+    expect(await identity.authorizedAis()).toEqual(
+      ok([
+        {
+          clientId: "client-claude",
+          name: undefined,
+          redirectHost: undefined,
+          authorizedAt: new Date("2026-11-02T09:30:00.000Z"),
+          lastActivityAt: undefined,
+        },
+      ]),
+    );
+  });
+
+  it.each([
+    ["sans session", json({}, 401), "unauthenticated"],
+    ["dans une réponse illisible", json({ authorizedAis: "aucune" }), "invalid_response"],
+    ["quand l'API est en panne", json({}, 503), "unavailable"],
+  ] as const)("échoue %s", async (_case, response, failure) => {
+    expect(await answering(response).identity.authorizedAis()).toEqual(err(failure));
+  });
+
+  it("donne unavailable quand l'API est injoignable", async () => {
+    expect(await unreachable().authorizedAis()).toEqual(err("unavailable"));
+  });
+});
+
+describe("retrait de l'accès d'une IA depuis l'app web (ADR 0064 §1)", () => {
+  it("retire l'IA du compte de la session, son identifiant encodé dans le chemin", async () => {
+    const { identity, calls } = answering(() => new Response(null, { status: 204 }));
+
+    expect(await identity.withdrawAuthorizedAi("client/claude?x")).toEqual(ok(undefined));
+    expect(calls).toEqual([
+      {
+        url: `${API_URL}/v1/account/authorized-ais/client%2Fclaude%3Fx`,
+        init: { method: "DELETE", credentials: "include" },
+      },
+    ]);
+  });
+
+  it.each([
+    ["sans session", json({}, 401), "unauthenticated"],
+    ["sur un refus d'accès", json({ title: "Accès refusé", status: 403 }, 403), "invalid_response"],
+    ["quand l'API est en panne", json({}, 503), "unavailable"],
+  ] as const)("échoue %s", async (_case, response, failure) => {
+    expect(await answering(response).identity.withdrawAuthorizedAi("client-claude")).toEqual(
+      err(failure),
+    );
+  });
+
+  it("donne unavailable quand l'API est injoignable", async () => {
+    expect(await unreachable().withdrawAuthorizedAi("client-claude")).toEqual(err("unavailable"));
+  });
+});

@@ -5,6 +5,7 @@ import type {
   AccountDeletionFailure,
   DeleteAccountFailure,
 } from "../domain/account.ts";
+import type { AuthorizedAi, AuthorizedAiFailure } from "../domain/authorized-ai.ts";
 import type { Credentials, Registration, Session } from "../domain/session.ts";
 
 export type SignInFailure =
@@ -33,4 +34,8 @@ export type IdentityGateway = {
   readonly currentSession: () => Promise<Result<Session | undefined, SessionFailure>>;
   readonly accountDeletion: () => Promise<Result<AccountDeletion, AccountDeletionFailure>>;
   readonly deleteAccount: (password: string) => Promise<Result<undefined, DeleteAccountFailure>>;
+  readonly authorizedAis: () => Promise<Result<readonly AuthorizedAi[], AuthorizedAiFailure>>;
+  readonly withdrawAuthorizedAi: (
+    clientId: string,
+  ) => Promise<Result<undefined, AuthorizedAiFailure>>;
 };

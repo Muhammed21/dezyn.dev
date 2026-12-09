@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, isNotNull, isNull, notExists, or } from "drizzle-orm";
+import { and, eq, gt, gte, isNull, notExists, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { PostgresDatabase } from "#db";
@@ -13,9 +13,9 @@ const { identityOAuthRefreshToken: refreshToken, identityOAuthConsent: consent }
 const cutToken = alias(refreshToken, "cut_token");
 
 export const postgresActiveGrants = (db: PostgresDatabase, clock: Clock): ActiveGrants => ({
-  isActive: async ({ sid, userId, clientId }) => {
+  isActive: async ({ sid, userId, clientId, issuedAt }) => {
     const now = clock();
-    const cutTokens = db.orm
+    const cutSinceIssue = db.orm
       .select({ id: cutToken.id })
       .from(cutToken)
       .where(
@@ -23,7 +23,7 @@ export const postgresActiveGrants = (db: PostgresDatabase, clock: Clock): Active
           eq(cutToken.sessionId, sid),
           eq(cutToken.userId, userId),
           eq(cutToken.clientId, clientId),
-          isNotNull(cutToken.cutAt),
+          gte(cutToken.cutAt, issuedAt),
         ),
       );
     const rows = await db.orm
@@ -41,7 +41,7 @@ export const postgresActiveGrants = (db: PostgresDatabase, clock: Clock): Active
           gt(refreshToken.expiresAt, now),
           gte(refreshToken.authTime, earliestAllowedAuthTime(now)),
           or(isNull(refreshToken.revoked), gte(refreshToken.rotationReplayExpiresAt, now)),
-          notExists(cutTokens),
+          notExists(cutSinceIssue),
         ),
       )
       .limit(1);

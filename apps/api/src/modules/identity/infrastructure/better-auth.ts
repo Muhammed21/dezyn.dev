@@ -69,6 +69,7 @@ const StoredRefreshToken = z.object({
   revoked: z.date().nullable(),
   rotationReplayExpiresAt: z.date().nullable(),
   authTime: z.date().nullable(),
+  createdAt: z.date(),
 });
 
 const guardRefreshGrant = async ({
@@ -98,11 +99,13 @@ const guardRefreshGrant = async ({
       { field: "clientId", value: stored.data.clientId },
     ],
   });
-  const { userId, clientId, sessionId } = stored.data;
+  const { userId, clientId, sessionId, createdAt } = stored.data;
   const outcome = refreshGrantOutcome({
     token: stored.data,
     consented: consent !== null,
-    cut: sessionId !== null && (await chains.isCut({ userId, clientId, sessionId })),
+    cut:
+      sessionId !== null &&
+      (await chains.isCut({ userId, clientId, sessionId, issuedAt: createdAt })),
     now: new Date(),
   });
   if (outcome === "reuse") {
@@ -128,7 +131,7 @@ export const identityAuthOptions = ({
   ({
     basePath: "/auth",
     baseURL,
-    disabledPaths: ["/token"],
+    disabledPaths: ["/token", "/oauth2/delete-consent", "/oauth2/update-consent"],
     trustedOrigins: [webOrigin],
     advanced: {
       database: { generateId: generateIdentityId },
